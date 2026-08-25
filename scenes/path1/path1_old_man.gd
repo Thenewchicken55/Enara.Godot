@@ -45,7 +45,10 @@ func _build_world() -> void:
 	church = Node3D.new()
 	_world_root.add_child(church)
 	church.position = Vector3(0, 0, -315)
-	ForestBuilder.solid_box(church, Vector3(0, 4.0, 0), Vector3(14, 8, 22), ProcMat.stone())
+	# Leave the front face open so the door interaction can be reached.
+	ForestBuilder.solid_box(church, Vector3(-5.0, 4.0, 0), Vector3(4.0, 8, 22), ProcMat.stone())
+	ForestBuilder.solid_box(church, Vector3(5.0, 4.0, 0), Vector3(4.0, 8, 22), ProcMat.stone())
+	ForestBuilder.solid_box(church, Vector3(0, 7.0, 0), Vector3(6.0, 2.0, 22), ProcMat.stone())
 	ForestBuilder.solid_box(church, Vector3(0, 8.0, 0), Vector3(3.0, 3.0, 3.0), ProcMat.dark_stone())
 	ForestBuilder.box(church, Vector3(0, 11.0, 0), Vector3(0.7, 5.0, 0.7), ProcMat.dark_stone())
 	ForestBuilder.box(church, Vector3(0, 12.5, 0), Vector3(3.0, 0.7, 0.7), ProcMat.dark_stone())
@@ -450,12 +453,17 @@ func _church_arrival() -> void:
 
 
 func _enter_church() -> void:
+	if not is_instance_valid(_church_door):
+		return
+	_church_door.monitoring = false
 	player.frozen = true
 	_church_hymn_stopped = true
 	AudioManager.stop_music(1.0)
 	AudioManager.play_sfx("bell", -5.0, 0.48)
 	await SceneRouter.fade_out_async(0.8)
 	church.queue_free()
+	if is_instance_valid(church_light):
+		church_light.queue_free()
 	await get_tree().process_frame
 	_build_empty_orthodox_church()
 	await SceneRouter.fade_in_async(1.4)
@@ -466,7 +474,7 @@ func _enter_church() -> void:
 		{"speaker": "", "text": "In the middle of the nave, the Icon of Christ waits beneath a single shaft of light."},
 	])
 	player.frozen = false
-	_icon_interactable = make_interactable("Pray before the Icon of Christ", Vector3(0, 1.5, -314.0), Vector3(3, 3, 2),
+	_icon_interactable = make_interactable("Pray before the Icon of Christ", Vector3(0, 1.5, -324.0), Vector3(3, 3, 2),
 			func(_p: Node) -> void: _pray_before_icon())
 
 
@@ -527,15 +535,17 @@ func _pray_before_icon() -> void:
 		{"speaker": "", "text": "The flame before Christ leans toward you though the air is still."},
 	])
 	player.frozen = false
-	var exit := make_interactable("Leave the church", Vector3(0, 1.5, -303.0), Vector3(4, 3, 2),
+	var exit := make_interactable("Leave the church", Vector3(0, 1.5, -302.0), Vector3(4, 3, 2),
 			func(_p: Node) -> void: _leave_church())
 	await exit.interacted
 
 
 func _leave_church() -> void:
+	if is_instance_valid(_icon_interactable):
+		_icon_interactable.monitoring = false
 	player.frozen = true
 	await DialogueSystem.start([{"speaker": "", "text": "You step back through the doors. The bells are quiet now."}])
-	_abbot_aid()
+	await _abbot_aid()
 
 
 func _abbot_aid() -> void:

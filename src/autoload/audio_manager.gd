@@ -51,10 +51,22 @@ func get_stream(sound: String) -> AudioStream:
 func _load_external_stream(sound: String) -> AudioStream:
 	if sound == "church_hymn":
 		if ResourceLoader.exists(CHURCH_HYMN_OGG):
-			return load(CHURCH_HYMN_OGG)
+			var ogg: AudioStream = load(CHURCH_HYMN_OGG)
+			if ogg != null:
+				return _configure_loop(ogg)
 		if ResourceLoader.exists(CHURCH_HYMN_WAV):
-			return load(CHURCH_HYMN_WAV)
+			var wav: AudioStream = load(CHURCH_HYMN_WAV)
+			if wav != null:
+				return _configure_loop(wav)
 	return ProceduralAudio.generate(sound)
+
+
+func _configure_loop(stream: AudioStream) -> AudioStream:
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	elif stream is AudioStreamWAV:
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	return stream
 
 
 ## Crossfades to a looping music/ambience track. Volume in dB.
