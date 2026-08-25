@@ -1,0 +1,39 @@
+; Engine configuration file.
+; Enara — a journey of falling and returning.
+
+config_version=5
+
+[application]
+
+config/name="Enara"
+config/description="A first-person narrative game about falling and getting back up on the journey to God."
+run/main_scene="res://scenes/boot/boot.tscn"
+config/icon="res://icon.svg"
+
+[audio]
+
+buses/default_bus_layout=""
+
+[autoload]
+
+GameState="*res://src/autoload/game_state.gd"
+SaveSystem="*res://src/autoload/save_system.gd"
+AudioManager="*res://src/autoload/audio_manager.gd"
+SceneRouter="*res://src/autoload/scene_router.gd"
+Subtitles="*res://src/autoload/subtitles.gd"
+DialogueSystem="*res://src/autoload/dialogue_system.gd"
+QTEManager="*res://src/autoload/qte_manager.gd"
+PauseMenu="*res://src/autoload/pause_menu.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[input]
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.02, 0.02, 0.035, 1)
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3

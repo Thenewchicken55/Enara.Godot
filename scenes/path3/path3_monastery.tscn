@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/path3/path3_monastery.gd" id="1"]
+
+[node name="Path3Monastery" type="Node3D"]
+script = ExtResource("1")
