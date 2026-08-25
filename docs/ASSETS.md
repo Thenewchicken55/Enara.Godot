@@ -23,6 +23,10 @@ makes the narrative playable before an art team exists.
   forearm for the covenant mark.
 - Baal: imposing gold statue with a separate head/neck rig, animated eye glow,
   facial blend shapes, and a sigil material.
+- Devil/old man: gaunt figure whose only covering is a burden of vessels,
+  feathers, cords, snares, and traps; no ordinary clothing. Keep the design
+  symbolic rather than graphic and make each body-area temptation readable in
+  silhouette.
 - The Light / Woman: luminous humanoid with cloth simulation and a soft halo.
 - Old Man, king, slaves, beggar, thief, doctor: low-poly base models first,
   then facial animation and clothing variants.
@@ -33,11 +37,25 @@ makes the narrative playable before an art team exists.
   footsteps by surface, rope creak, crowd murmur, hospital ambience.
 - Original music: distorted metal for the drive; restrained drones for the
   forest; Byzantine-inspired chant for the monastery (record respectfully).
+- **Church hymn**: drop `church_hymn.ogg` (preferred) or `church_hymn.wav` into
+  `assets/audio/`. Path 1 automatically loads it as the player approaches the
+  church and fades it louder with distance. If absent, the procedural chant
+  fallback plays instead. The hymn stops immediately when the church doors
+  open.
 - Bell recordings with several pitches and distant/near variants.
+- Orthodox church interior ambience, door, telephone receiver, and room tone.
 - Voice actors for Baal, the Light, the Old Man, Woman, king, townsfolk, and
   doctor. Babel needs multilingual performers or careful native review.
 
 ## Licensing checklist
+
+## Source note: Abba Makarios passage
+
+The Devil encounter is adapted from the user-provided extract identified as
+Hypothesis IX, section B.8, approximately pages 56–59 of Volume III. The game
+uses an original condensation of the encounter and temptation categories;
+consult the source edition and permissions before shipping quoted text or
+commissioned voice lines.
 
 Before adding an asset, record its source, license, author, and attribution in
 this file or an adjacent `LICENSES.md`. Prefer CC0, CC-BY with attribution,

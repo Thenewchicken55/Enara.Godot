@@ -11,8 +11,17 @@ var church: Node3D
 var church_light: OmniLight3D
 var idol_zone: TriggerZone
 var old_man: NPC
+var devil: Node3D
+var devil_vessels: Array[Node3D] = []
+var _devil_active := false
 var _idol_conversation_active := false
 var _bell_elapsed := 0.0
+var _church_hymn_started := false
+var _church_hymn_stopped := false
+var _church_door: Interactable
+var _icon_interactable: Interactable
+var _abbot: NPC
+var _church_interior: Node3D
 var woman: NPC
 var _world_root: Node3D
 
@@ -56,6 +65,14 @@ func _process(delta: float) -> void:
 	if _bell_elapsed > 18.0 and is_instance_valid(player) and player.global_position.z > -292.0:
 		_bell_elapsed = 0.0
 		AudioManager.play_sfx("bell", -16.0, randf_range(0.52, 0.68))
+	if church != null and is_instance_valid(player):
+		var church_distance := maxf(0.0, player.global_position.distance_to(church.global_position) - 8.0)
+		if church_distance < 100.0 and not _church_hymn_started:
+			_church_hymn_started = true
+			AudioManager.play_church_hymn(-30.0, 3.0)
+		if _church_hymn_started and not _church_hymn_stopped:
+			var hymn_volume := lerpf(-4.0, -30.0, clampf(church_distance / 100.0, 0.0, 1.0))
+			AudioManager.set_music_volume(hymn_volume)
 	if idol_head != null and _idol_conversation_active and is_instance_valid(player):
 		var direction := (player.global_position + Vector3(0, 1.7, 0)) - idol_head.global_position
 		if direction.length() > 0.1:
@@ -66,6 +83,7 @@ func _process(delta: float) -> void:
 func _run() -> void:
 	await SceneRouter.fade_in_async(2.0)
 	await _angel_encounter()
+	await _devil_encounter()
 	await _idol_encounter()
 	# The surviving route continues toward the bell-lit church. The older
 	# Old-Man/noose sequence remains available for a later chapter expansion.
@@ -92,6 +110,155 @@ func _angel_encounter() -> void:
 	AudioManager.play_sfx("bell", -12.0, 1.3)
 	angel.visible = false
 	player.frozen = false
+
+
+# ---------------------------------------------------------- devil encounter --
+
+func _build_devil(pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.name = "DevilInSnares"
+	add_child(root)
+	root.position = pos
+	root.rotation.y = PI
+
+	# A gaunt body with no ordinary clothing: only dark vessels, feathers,
+	# hanging cords, and visible snares cover him.
+	var body := MeshInstance3D.new()
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.34
+	torso.height = 1.8
+	body.mesh = torso
+	body.position.y = 1.15
+	body.material_override = ProcMat.flat(Color(0.11, 0.075, 0.065), 1.0)
+	root.add_child(body)
+	var head := MeshInstance3D.new()
+	var skull := SphereMesh.new()
+	skull.radius = 0.27
+	skull.height = 0.54
+	head.mesh = skull
+	head.position.y = 2.35
+	head.material_override = ProcMat.flat(Color(0.14, 0.08, 0.07), 1.0)
+	root.add_child(head)
+
+	# Vessels distributed around head, ears, mouth, chest, belly, hands,
+	# shoulders, thighs, and feet. Each is deliberately readable in silhouette.
+	var vessel_positions := [
+		Vector3(0, 2.75, 0), Vector3(-0.38, 2.4, 0), Vector3(0.38, 2.4, 0),
+		Vector3(0, 2.05, 0.2), Vector3(0, 1.7, 0.22), Vector3(0, 1.15, 0.22),
+		Vector3(-0.55, 1.65, 0), Vector3(0.55, 1.65, 0),
+		Vector3(-0.45, 0.75, 0), Vector3(0.45, 0.75, 0),
+		Vector3(-0.25, 0.15, 0.08), Vector3(0.25, 0.15, 0.08),
+	]
+	for vessel_pos in vessel_positions:
+		var vessel := MeshInstance3D.new()
+		var jar := SphereMesh.new()
+		jar.radius = 0.16
+		jar.height = 0.32
+		vessel.mesh = jar
+		vessel.position = vessel_pos
+		vessel.scale = Vector3(0.9, 1.3, 0.9)
+		vessel.material_override = ProcMat.flat(Color(0.025, 0.018, 0.018), 0.65, 0.45)
+		root.add_child(vessel)
+		devil_vessels.append(vessel)
+		var feather := MeshInstance3D.new()
+		var feather_mesh := QuadMesh.new()
+		feather_mesh.size = Vector2(0.22, 0.5)
+		feather.mesh = feather_mesh
+		feather.position = vessel_pos + Vector3(0, 0.28, 0.1)
+		feather.rotation_degrees.z = randf_range(-28.0, 28.0)
+		feather.material_override = ProcMat.flat(Color(0.16, 0.12, 0.11), 1.0)
+		root.add_child(feather)
+		# Thin cord from vessel to body.
+		ForestBuilder.box(root, vessel_pos + Vector3(0, 0.08, -0.06), Vector3(0.035, 0.4, 0.035), ProcMat.flat(Color(0.18, 0.12, 0.1)))
+
+	# Several unmistakable snares/traps around limbs and behind shoulders.
+	for trap_pos in [Vector3(-0.7, 1.1, 0.18), Vector3(0.7, 1.1, 0.18), Vector3(-0.62, 0.35, 0.2), Vector3(0.62, 0.35, 0.2), Vector3(0, 1.0, -0.38)]:
+		var snare := MeshInstance3D.new()
+		var loop := TorusMesh.new()
+		loop.inner_radius = 0.18
+		loop.outer_radius = 0.035
+		snare.mesh = loop
+		snare.position = trap_pos
+		snare.rotation_degrees = Vector3(90, randf_range(0, 360), 0)
+		snare.material_override = ProcMat.flat(Color(0.22, 0.12, 0.08), 0.8, 0.25)
+		root.add_child(snare)
+		devil_vessels.append(snare)
+
+	var eye_light := OmniLight3D.new()
+	eye_light.light_color = Color(0.8, 0.08, 0.03)
+	eye_light.light_energy = 1.2
+	eye_light.omni_range = 4.0
+	eye_light.position = Vector3(0, 2.35, 0.35)
+	root.add_child(eye_light)
+	return root
+
+
+func _devil_encounter() -> void:
+	devil = _build_devil(Vector3(0, 0.1, -78))
+	var zone := make_trigger(Vector3(10, 4, 5), Vector3(0, 1, -70))
+	await zone.triggered
+	_devil_active = true
+	player.frozen = true
+	AudioManager.play_sfx("creak", -10.0, 0.65)
+	await DialogueSystem.start([
+		{"speaker": "", "text": "An old man stands in the road, burdened with vessels. Feathers tremble from every one. He wears them instead of clothing."},
+		{"speaker": "Old Man", "text": "What are you doing, wandering in this desert?"},
+		{"speaker": "You", "text": "I desire to find God and am fleeing from error. But who are you? What are these things?"},
+		{"speaker": "Old Man", "text": "I am the one you call Satan and the Devil. These are the means by which I lead people astray — a bait for every part of the body."},
+		{"speaker": "Old Man", "text": "I speak because the One who permits you to see me constrains me to answer. Learn the craft, then: desire, drowsiness, disobedience, pride, gluttony, envy, violence, and the traps laid behind your own confidence."},
+	])
+	var choice := await DialogueSystem.ask("The vessels clatter. Which temptation do you ask him to explain?", [
+		"The vessel around your head.",
+		"The vessels around your mouth and chest.",
+		"The snares around your hands and feet.",
+		"Why tell me any of this?",
+		"Cross yourself and say nothing.",
+		"Ask why he is covered in traps.",
+	])
+	match choice:
+		0:
+			await DialogueSystem.start([
+				{"speaker": "Old Man", "text": "For the student of Scripture: a headache. For the one who would keep vigil in hymns and prayers: drowsiness. I make the good work feel impossible before it begins."},
+			])
+		1:
+			await DialogueSystem.start([
+				{"speaker": "Old Man", "text": "At the mouth I hang pleasant food, slander, and foul speech. At the chest I pour in impious thoughts, then erase the memory of the life to come through forgetfulness."},
+			])
+		2:
+			await DialogueSystem.start([
+				{"speaker": "Old Man", "text": "In my hands: envy and murder. On my back: traps for those confident in their own strength. Around my feet: snares sprinkled across the road of piety."},
+			])
+		3:
+			await DialogueSystem.start([
+				{"speaker": "Old Man", "text": "Because I have been defeated by those who hope in God. You burn me whenever you remember that you are not your own weapon."},
+			])
+		4:
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You cross yourself. The feathers flare as though a wind has passed through them."},
+			])
+		5:
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "Why are you covered in traps?"},
+				{"speaker": "Old Man", "text": "Because a trap is easier to step into when it looks like part of the road. Pride makes the snare invisible."},
+			])
+	# Every branch ends in the same spiritual response; the Devil cannot choose
+	# whether to vanish once Divine power has exposed him.
+	await DialogueSystem.start([
+		{"speaker": "You", "text": "Blessed is God, who has handed you over to those who hope in Him, to your shame."},
+		{"speaker": "Old Man", "text": "No. Do not—"},
+	])
+	await _devil_vanish()
+	_devil_active = false
+	player.frozen = false
+
+
+func _devil_vanish() -> void:
+	AudioManager.play_sfx("crash", -14.0, 0.55)
+	var puff := ForestBuilder.particles(self, devil.global_position + Vector3(0, 1.2, 0), Vector3(0.8, 1.4, 0.8), Color(0.12, 0.1, 0.1, 0.5), 90, 0.08, 0.7)
+	devil.visible = false
+	await wait(1.0)
+	if is_instance_valid(devil):
+		devil.queue_free()
 
 
 # -------------------------------------------------------------- stage two ---
@@ -149,8 +316,8 @@ func _idol_encounter() -> void:
 	AudioManager.play_sfx("creak", -8.0)
 	await DialogueSystem.start([
 		{"speaker": "", "text": "Gold, in the middle of nowhere. Its eyes find you before your feet stop."},
-		{"speaker": "The Idol", "text": "Well, well. A pilgrim, all bones and mud. Come closer, little one. Gold does not bite."},
-		{"speaker": "The Idol", "text": "You seek a way through this forest. I know a shortcut. I ask such a little thing in return."},
+		{"speaker": "Baal", "text": "Well, well. A pilgrim, all bones and mud. Come closer, little one. Gold does not bite."},
+		{"speaker": "Baal", "text": "You seek a way through this forest. I know a shortcut. I ask such a little thing in return."},
 	])
 
 	var choice: int = await DialogueSystem.ask("The golden face waits. What do you do?", [
@@ -273,26 +440,148 @@ func _church_arrival() -> void:
 	player.frozen = true
 	AudioManager.play_sfx("bell", -7.0, 0.58)
 	await DialogueSystem.start([
-		{"speaker": "", "text": "The church rises through the trees. Its doors are dark, but the bells are awake."},
+		{"speaker": "", "text": "The church rises through the trees. The hymns are no longer distant; they fill the road."},
 		{"speaker": "", "text": "Behind you, the gold statue has turned its head toward the road. Ahead, the church waits."},
 	])
 	player.frozen = false
-	var door := make_interactable("Enter the church", Vector3(0, 1.5, -303.0), Vector3(4, 3, 2),
+	_church_door = make_interactable("Open the church doors", Vector3(0, 1.5, -303.0), Vector3(4, 3, 2),
 			func(_p: Node) -> void: _enter_church())
-	await door.interacted
+	await _church_door.interacted
 
 
 func _enter_church() -> void:
 	player.frozen = true
-	await SceneRouter.fade_out_async(0.8)
+	_church_hymn_stopped = true
+	AudioManager.stop_music(1.0)
 	AudioManager.play_sfx("bell", -5.0, 0.48)
+	await SceneRouter.fade_out_async(0.8)
+	church.queue_free()
+	await get_tree().process_frame
+	_build_empty_orthodox_church()
+	await SceneRouter.fade_in_async(1.4)
 	await DialogueSystem.start([
-		{"speaker": "", "text": "The doors open onto darkness. Somewhere inside, a candle catches."},
-		{"speaker": "", "text": "Whatever comes next, you did not kneel to the thing that followed you."},
+		{"speaker": "", "text": "The doors open. The singing stops so completely that your ears ring."},
+		{"speaker": "", "text": "An Orthodox church stands inside: icons, candles, carved wood, and not one human soul."},
+		{"speaker": "", "text": "The candles burn without drafts. The dust lies undisturbed. This is not abandonment. It is divine work."},
+		{"speaker": "", "text": "In the middle of the nave, the Icon of Christ waits beneath a single shaft of light."},
 	])
-	GameState.set_flag("reached_church")
-	checkpoint("ending")
-	GameState.go_to_chapter("ending")
+	player.frozen = false
+	_icon_interactable = make_interactable("Pray before the Icon of Christ", Vector3(0, 1.5, -314.0), Vector3(3, 3, 2),
+			func(_p: Node) -> void: _pray_before_icon())
+
+
+func _build_empty_orthodox_church() -> void:
+	_church_interior = Node3D.new()
+	add_child(_church_interior)
+	_church_interior.position = Vector3(0, 0, -315)
+	ForestBuilder.solid_box(_church_interior, Vector3(0, -0.1, 0), Vector3(12, 0.2, 24), ProcMat.wood())
+	var stone := ProcMat.stone()
+	ForestBuilder.solid_box(_church_interior, Vector3(-6, 3.5, 0), Vector3(0.5, 7, 24), stone)
+	ForestBuilder.solid_box(_church_interior, Vector3(6, 3.5, 0), Vector3(0.5, 7, 24), stone)
+	ForestBuilder.solid_box(_church_interior, Vector3(0, 3.5, -12), Vector3(12, 7, 0.5), stone)
+	ForestBuilder.solid_box(_church_interior, Vector3(0, 7.0, 0), Vector3(12, 0.4, 24), ProcMat.dark_stone())
+	# Iconostasis and altar.
+	ForestBuilder.solid_box(_church_interior, Vector3(0, 2.1, -7.0), Vector3(9, 4.2, 0.25), ProcMat.wood())
+	ForestBuilder.solid_box(_church_interior, Vector3(0, 0.55, -9.0), Vector3(3.4, 1.1, 1.3), stone)
+	var icon_frame := ForestBuilder.box(_church_interior, Vector3(0, 2.5, -9.65), Vector3(2.0, 2.8, 0.18), ProcMat.gold())
+	var icon := ForestBuilder.box(_church_interior, Vector3(0, 2.5, -9.52), Vector3(1.6, 2.4, 0.08), ProcMat.holy_light())
+	icon.name = "IconOfChrist"
+	var cross := ForestBuilder.box(_church_interior, Vector3(0, 5.8, -9.5), Vector3(0.45, 2.0, 0.15), ProcMat.gold())
+	ForestBuilder.box(_church_interior, Vector3(0, 6.3, -9.5), Vector3(1.5, 0.4, 0.15), ProcMat.gold())
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.9, 0.65)
+	light.light_energy = 4.0
+	light.omni_range = 14.0
+	light.position = Vector3(0, 3.5, -9.0)
+	_church_interior.add_child(light)
+	# Empty pews make the absence visible.
+	for row in 5:
+		for side in [-1.0, 1.0]:
+			ForestBuilder.solid_box(_church_interior, Vector3(side * 2.5, 0.5, -1.0 - row * 2.2), Vector3(3.0, 1.0, 0.8), ProcMat.wood())
+	for x in [-2.0, -1.2, -0.4, 0.4, 1.2, 2.0]:
+		var candle := FlickerLight.new()
+		candle.light_color = Color(1.0, 0.72, 0.35)
+		candle.light_energy = 1.0
+		candle.omni_range = 4.0
+		candle.position = Vector3(x, 1.1, -8.6)
+		_church_interior.add_child(candle)
+	ForestBuilder.particles(_church_interior, Vector3(0, 3.5, -5), Vector3(5, 3, 8), Color(1, 0.85, 0.55, 0.1), 45, 0.03, 0.06)
+	player.global_position = Vector3(0, 0.15, -302)
+	player.set_pitch(0.0)
+
+
+func _pray_before_icon() -> void:
+	player.frozen = true
+	var prayers := [
+		"Lord Jesus Christ, Son of God, have mercy on me, a sinner.",
+		"Most holy Theotokos, save us.",
+		"O God, cleanse me, a sinner, and have mercy upon me.",
+		"Into Thy hands, O Lord, I commend my spirit.",
+		"Glory to Thee, our God; glory to Thee.",
+	]
+	var prayer := prayers.pick_random()
+	GameState.set_flag("prayed_before_icon")
+	await DialogueSystem.start([
+		{"speaker": "", "text": "You kneel before the Icon. The church remains empty, but you are not alone."},
+		{"speaker": "You", "text": prayer},
+		{"speaker": "", "text": "The flame before Christ leans toward you though the air is still."},
+	])
+	player.frozen = false
+	var exit := make_interactable("Leave the church", Vector3(0, 1.5, -303.0), Vector3(4, 3, 2),
+			func(_p: Node) -> void: _leave_church())
+	await exit.interacted
+
+
+func _leave_church() -> void:
+	player.frozen = true
+	await DialogueSystem.start([{"speaker": "", "text": "You step back through the doors. The bells are quiet now."}])
+	_abbot_aid()
+
+
+func _abbot_aid() -> void:
+	_abbot = NPC.new(1.75, Color(0.35, 0.28, 0.18))
+	add_child(_abbot)
+	_abbot.position = Vector3(2.0, 0.1, -300.0)
+	await DialogueSystem.start([
+		{"speaker": "Abbot", "text": "Peace be with you, child. I saw you come out, though I heard no door."},
+		{"speaker": "Abbot", "text": "Come. Food first. Then bandages. There is a room where you may rest."},
+	])
+	await _show_aid_props()
+	await DialogueSystem.start([
+		{"speaker": "", "text": "The abbot gives you bread, water, clean bandages, and a narrow bed beneath a painted icon."},
+		{"speaker": "Abbot", "text": "When you wake, use the telephone in the hall. Someone will come for you."},
+	])
+	await _telephone_cutscene()
+
+
+func _show_aid_props() -> void:
+	ForestBuilder.solid_box(self, Vector3(2.0, 0.45, -302.0), Vector3(1.2, 0.4, 0.6), ProcMat.wood())
+	ForestBuilder.box(self, Vector3(2.0, 0.75, -302.0), Vector3(0.6, 0.12, 0.3), ProcMat.flat(Color(0.65, 0.48, 0.22)))
+	ForestBuilder.box(self, Vector3(2.0, 0.8, -301.5), Vector3(0.15, 0.18, 0.5), ProcMat.flat(Color(0.9, 0.9, 0.86)))
+	await wait(1.0)
+
+
+func _telephone_cutscene() -> void:
+	player.frozen = true
+	await SceneRouter.fade_out_async(1.2)
+	await wait(1.0)
+	AudioManager.play_sfx("bell", -18.0, 1.5)
+	await SceneRouter.fade_in_async(1.0)
+	await DialogueSystem.start([
+		{"speaker": "", "text": "Later, wrapped in a borrowed blanket, you lift the black telephone receiver."},
+		{"speaker": "You", "text": "Hello? I need help. I'm at a church in the forest. Please send someone."},
+		{"speaker": "Dispatcher", "text": "Can you tell me the road name?"},
+		{"speaker": "You", "text": "I... I don't know. There was a statue. The bells. An empty church."},
+		{"speaker": "Dispatcher", "text": "Stay on the line. We have your location. Someone is coming."},
+		{"speaker": "", "text": "You look toward the nave. The Icon is gone. In its place: a small patch of morning light."},
+	])
+	GameState.set_flag("abbot_helped")
+	GameState.set_flag("called_for_help")
+	SaveSystem.delete_save()
+	GameState.current_chapter = "boot"
+	await say_wait("You put the receiver down. For the first time tonight, you wait without fear.", 4.0)
+	SceneRouter.set_fade_color(Color.BLACK)
+	SceneRouter.goto_scene("res://scenes/boot/boot.tscn", 1.5, 0.0)
 
 
 # ---------------------------------------------------------- stage three -----

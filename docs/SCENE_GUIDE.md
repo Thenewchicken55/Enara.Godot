@@ -13,8 +13,9 @@ Open any scene and press **F6** to run it standalone.
 | Crash aftermath | `scenes/prologue/aftermath.gd` | Black → wake-up → crawl out |
 | Forest Limp | `scenes/chapter1/forest_limp.gd` | QTE loop in `_qte_loop()`; `HEAL_TARGET`, prayer cadence, abandonment beat |
 | The Fork | `scenes/fork/the_fork.gd` | `PATHS` array — ids, signs, angles, lantern colors |
-| Path 1 | `scenes/path1/path1_old_man.gd` | Bell-guided church approach; Baal at z≈-122 tracks the player; conversation branches to question / head shake / prayer / leave / explicit worship covenant |
+| Path 1 | `scenes/path1/path1_old_man.gd` | Devil encounter at z≈-78 with vessels, feathers, snares, and temptation dialogue; bell-guided church approach; replaceable hymn grows louder near church; Baal at z≈-122 tracks the player; conversation branches to question / head shake / prayer / leave / explicit worship covenant; non-covenant route enters empty Orthodox church |
 | Lost ending | `scenes/path1/lost_ending.gd` | Covenant sigil plus rescue, divorce, family separation, declining health, mental hospital, and loneliness montage |
+| Church aid ending | `scenes/path1/path1_old_man.gd` | Empty church → random prayer before Christ icon → abbot food/bandages/bed → telephone call for help |
 | Path 2 | `scenes/path2/path2_babel.gd` | Town houses, tower tiers, helical ramp (`_ramp_between`), summit dialogue, glide |
 | Path 3 | `scenes/path3/path3_monastery.gd` | Monastery geometry, icon shader (`_icon_material`), Psalm 50 verses |
 | Ending | `scenes/ending/ending.gd` | Village approach, hospital room, denial dialogue, resolution |

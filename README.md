@@ -21,16 +21,36 @@ fully playable out of the box with zero downloads.
   *"Lord Jesus Christ, Son of God, have mercy on me, a sinner."*
 - The prayers heal you... and then you stop needing them.
 - At a fork in the trail, three tribulations:
-  - **Path 1 — The Old Man**: an angel's warning, a golden idol offering an
-    easy life for one small bow, a shivering companion as the world darkens,
-    and what you were *really* doing all along.
+  - **Path 1 — The Devil, Baal, and the Church**: before the church, a
+    strangely unclothed old man appears, covered only by vessels, feathers,
+    snares, and traps. He is the Devil, and he explains how each trap targets
+    the head, ears, mouth, chest, hands, back, and feet. A short dialogue lets
+    you ask about his craft, cross yourself, or ask why he is covered in
+    traps; a blessing exposes him and he vanishes in smoke. Later, bells guide
+    you through the forest toward a church, but a gold statue of Baal stops
+    you. His head follows
+    you as he offers an easy life. You can ask what he is, ask what he wants,
+    shake your head, say the quick prayer, leave, or explicitly worship him.
+    Worship means bowing down and entering a covenant; a wrong-shaped star
+    sigil burns onto your arm and begins the **Covenant Ending** — rescue,
+    marriage, divorce, children growing distant, declining health, a mental
+    hospital, and a life of increasing loneliness. The promise is fulfilled,
+    but peace never arrives. If you leave Baal alone, the hymns grow louder as
+    you approach the church; opening its doors makes every voice stop. Inside
+    is an empty Orthodox church, a central Icon of Christ, a random prayer,
+    and an abbot who gives you food, bandages, and a place to rest before you
+    call for help from a telephone.
   - **Path 2 — Tower of Babel**: a town that has forgotten God, hauling
     stones up a tower meant to storm Heaven, a king who speaks every tongue,
     and the wind that ends it.
   - **Path 3 — The Monastery**: angelic chanting drawing you to an empty
     church, one Icon, and Psalm 50 — because even the pious get harder
     tribulations.
-- One ending. Help is found. It insists none of it was real.
+- The non-covenant routes reach the church and eventually find help. The
+  Covenant Ending is different: Baal rescues you, but the life he gives you
+  slowly collapses into divorce, family separation, illness, institutional
+  care, and loneliness. Both endings ask what it means to be saved — and what
+  kind of salvation you actually accepted.
 
 ## Getting started
 
@@ -65,11 +85,17 @@ Read in this order:
 
 ## Current status
 
-The full story spine is implemented and playable end-to-end: prologue crash,
-the QTE/prayer healing arc, all three tribulation paths (including the idol's
-lost ending), and the hospital resolution. Visuals are atmospheric silhouettes
-built from primitives; audio is synthesized. See `docs/ROADMAP.md` for the
-polish and asset roadmap.
+The full story spine is implemented and playable end-to-end: the prologue
+crash, QTE/prayer healing arc, the three tribulation paths, the Path 1 Devil
+encounter, and the Baal encounter. Path 1 includes the church-bell approach, Baal's tracking head,
+question/prayer/refusal choices, the explicit bowing covenant, the arm sigil,
+the Covenant Ending's rescue-to-loneliness life montage, and the alternate
+empty Orthodox church ending with hymns, random prayer, abbot aid, and a help
+call. The church hymn has a drag-and-drop asset slot at
+`assets/audio/church_hymn.ogg` (with `.wav` also supported); until a recording
+is added, the game uses its procedural chant fallback. Visuals are
+atmospheric silhouettes built from primitives; audio is synthesized. See
+`docs/ROADMAP.md` for the polish and asset roadmap.
 
 Every GDScript file carries `##` doc comments — hover any class or method in
 the editor to see what it does.

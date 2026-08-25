@@ -6,6 +6,8 @@ extends Node
 ## without changing any call sites (see docs/ASSETS.md).
 
 const BUS_NAMES := ["Music", "SFX", "Voice"]
+const CHURCH_HYMN_OGG := "res://assets/audio/church_hymn.ogg"
+const CHURCH_HYMN_WAV := "res://assets/audio/church_hymn.wav"
 
 var _music_players: Array[AudioStreamPlayer] = []
 var _current_music := -1
@@ -38,10 +40,21 @@ func _setup_buses() -> void:
 
 
 ## Returns (generating on first request) a procedural stream by name.
-func get_stream(sound: String) -> AudioStreamWAV:
+func get_stream(sound: String) -> AudioStream:
 	if not _cache.has(sound):
-		_cache[sound] = ProceduralAudio.generate(sound)
+		_cache[sound] = _load_external_stream(sound)
 	return _cache[sound]
+
+
+## Loads a drag-and-drop asset when present, otherwise returns the procedural
+## fallback. The hymn intentionally has a stable name for easy replacement.
+func _load_external_stream(sound: String) -> AudioStream:
+	if sound == "church_hymn":
+		if ResourceLoader.exists(CHURCH_HYMN_OGG):
+			return load(CHURCH_HYMN_OGG)
+		if ResourceLoader.exists(CHURCH_HYMN_WAV):
+			return load(CHURCH_HYMN_WAV)
+	return ProceduralAudio.generate(sound)
 
 
 ## Crossfades to a looping music/ambience track. Volume in dB.
@@ -80,6 +93,12 @@ func stop_music(fade := 1.0) -> void:
 func set_music_volume(volume_db: float) -> void:
 	if _current_music >= 0:
 		_music_players[_current_music].volume_db = volume_db
+
+
+## Starts the replaceable church hymn. `volume_db` is controlled by Path 1's
+## distance mix; a real recording or procedural fallback uses the same API.
+func play_church_hymn(volume_db := -18.0, fade := 1.0) -> void:
+	play_music("church_hymn", volume_db, fade)
 
 
 ## Plays a one-shot sound on the SFX bus with optional pitch variation.

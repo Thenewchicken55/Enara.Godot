@@ -15,6 +15,8 @@ static func generate(sound: String) -> AudioStreamWAV:
 			return _loopable(_drone(12.0))
 		"chant":
 			return _loopable(_chant(14.4))
+		"church_hymn":
+			return _loopable(_chant(14.4))
 		"metal":
 			return _wav(_metal(), true)
 		"heartbeat":
