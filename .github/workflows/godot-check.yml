@@ -1,0 +1,77 @@
+name: Godot headless check
+
+# Every push and PR runs the same gate the local game-polish skill uses:
+# import the project, then load every chapter scene with autoloads live, and
+# fail on script OR shader errors.
+#
+# The previous version of this workflow had never succeeded: it downloaded
+# Godot from downloads.tuxfamily.org, which now returns HTTP 404 (Godot moved
+# release downloads to GitHub). It also moved the binary into /usr/local/bin,
+# which needs sudo on the runner. Fixed both, and widened the error check to
+# include shader failures, which produce no script error at all.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.7.2-stable"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot binary
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          curl -fsSL --retry 3 -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/bin/godot"
+          chmod +x "$HOME/bin/godot"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Verify engine
+        run: godot --headless --version
+
+      - name: Import project
+        run: |
+          set -o pipefail
+          godot --headless --path . --import 2>&1 | tee import.log
+          if grep -qE "SHADER ERROR|Shader compilation failed" import.log; then
+            echo "::error::Shader errors during import -- see log above."
+            exit 1
+          fi
+
+      - name: Load every chapter scene with autoloads live
+        run: |
+          set -o pipefail
+          ERROR_PATTERN="SCRIPT ERROR|Parse Error|Compile Error|SHADER ERROR|Shader compilation failed"
+          FAIL=0
+          for SCENE in \
+            res://scenes/boot/boot.tscn \
+            res://scenes/prologue/drive.tscn \
+            res://scenes/prologue/aftermath.tscn \
+            res://scenes/chapter1/forest_limp.tscn \
+            res://scenes/fork/the_fork.tscn \
+            res://scenes/path1/path1_old_man.tscn \
+            res://scenes/path1/lost_ending.tscn \
+            res://scenes/path2/path2_babel.tscn \
+            res://scenes/path3/path3_monastery.tscn \
+            res://scenes/ending/ending.tscn \
+            res://scenes/credits/credits.tscn \
+            res://scenes/content_warning/content_warning.tscn
+          do
+            LOG="scene_$(basename "$SCENE" .tscn).log"
+            godot --headless --path . "$SCENE" --quit-after 150 > "$LOG" 2>&1
+            if grep -qE "$ERROR_PATTERN" "$LOG"; then
+              echo "::error file=$SCENE::Load errors detected"
+              grep -E "$ERROR_PATTERN" "$LOG" | head -5
+              FAIL=1
+            else
+              echo "ok: $SCENE"
+            fi
+          done
+          exit $FAIL

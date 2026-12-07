@@ -10,3 +10,14 @@ export_presets.cfg
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Vendored third-party agent skills (164 skills, ~19 MB). Not tracked, on
+# purpose: they are third-party code under mixed licenses (MIT, Apache-2.0,
+# and LGPL-3.0 from thedivergentai/Game-Dev-Agentic-Skills), they are large,
+# and they are fully reproducible -- PLAN.md §1 records every source repo and
+# how many skills came from each. Only this project's own skill is tracked.
+.claude/skills/*
+!.claude/skills/game-polish/
+
+# Unrelated side project: an authoring skill for graphics, not part of Enara.
+professional-graphics/
