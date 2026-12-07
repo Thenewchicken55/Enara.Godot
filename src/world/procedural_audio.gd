@@ -10,9 +10,17 @@ const SR := 22050
 static func generate(sound: String) -> AudioStreamWAV:
 	match sound:
 		"wind":
-			return _loopable(_wind(9.0))
+			return _loopable(_wind(9.0, "forest"))
+		"wind_desert":
+			return _loopable(_wind(9.0, "desert"))
+		"wind_monastery":
+			return _loopable(_wind(9.0, "monastery"))
 		"drone":
-			return _loopable(_drone(12.0))
+			return _loopable(_drone(12.0, "forest"))
+		"drone_monastery":
+			return _loopable(_drone(12.0, "monastery"))
+		"drone_desert":
+			return _loopable(_drone(12.0, "desert"))
 		"chant":
 			return _loopable(_chant(14.4))
 		"church_hymn":
@@ -25,6 +33,8 @@ static func generate(sound: String) -> AudioStreamWAV:
 			return _wav(_crash(2.5), false)
 		"bell":
 			return _wav(_bell(5.0), false)
+		"bell_far":
+			return _wav(_bell_far(5.0), false)
 		"rumble":
 			return _loopable(_rumble(6.0))
 		"whip":
@@ -33,6 +43,12 @@ static func generate(sound: String) -> AudioStreamWAV:
 			return _wav(_creak(), false)
 		"footstep":
 			return _wav(_footstep(), false)
+		"footstep_stone":
+			return _wav(_footstep_stone(), false)
+		"footstep_wood":
+			return _wav(_footstep_wood(), false)
+		"screech":
+			return _wav(_screech(), false)
 		_:
 			return _wav(PackedFloat32Array(), false)
 
@@ -89,36 +105,73 @@ static func _rng(seed_value: int) -> RandomNumberGenerator:
 
 # ------------------------------------------------------------------ sounds ---
 
-static func _wind(duration: float) -> PackedFloat32Array:
+## `biome` tweaks hiss amount and swell character: "forest" (default, soft
+## broadband hiss with a slow swell), "desert" (drier, brighter hiss with a
+## faster, harsher gust cycle), "monastery" (thinner, quieter hiss as if
+## filtered by stone walls, with a slow, hushed swell).
+static func _wind(duration: float, biome := "forest") -> PackedFloat32Array:
 	var n := int(SR * duration)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := _rng(12345)
+	var hiss_gain := 0.02
+	var lp_amount := 0.05
+	var swell_depth := 0.4
+	var swell_cycles := 1.0
+	var out_gain := 6.0
+	match biome:
+		"desert":
+			hiss_gain = 0.03
+			lp_amount = 0.12
+			swell_depth = 0.55
+			swell_cycles = 2.0
+			out_gain = 6.5
+		"monastery":
+			hiss_gain = 0.012
+			lp_amount = 0.03
+			swell_depth = 0.25
+			swell_cycles = 0.6
+			out_gain = 4.5
 	var b := 0.0
 	var lp := 0.0
 	for i in n:
-		b = (b + 0.02 * rng.randf_range(-1.0, 1.0)) * 0.997
-		lp = lerpf(lp, b, 0.05)
+		b = (b + hiss_gain * rng.randf_range(-1.0, 1.0)) * 0.997
+		lp = lerpf(lp, b, lp_amount)
 		# Periodic swell keeps the raw loop seam-free even before crossfade.
-		var swell := 0.6 + 0.4 * sin(TAU * float(i) / float(n))
-		out[i] = lp * 6.0 * swell
+		var swell := (1.0 - swell_depth) + swell_depth * sin(TAU * swell_cycles * float(i) / float(n))
+		out[i] = lp * out_gain * swell
 	return _normalize(out, 0.7)
 
 
-static func _drone(duration: float) -> PackedFloat32Array:
+## `biome` tweaks base rumble frequency and swell character: "forest"
+## (default low rumble, moderate swell), "desert" (lower, drier, slower
+## swell -- vast open-space feel), "monastery" (higher-centered, resonant
+## swell suggesting stone hall sympathetic ring).
+static func _drone(duration: float, biome := "forest") -> PackedFloat32Array:
 	var n := int(SR * duration)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var freqs := [55.0, 82.5, 110.0, 146.83]
 	var amps := [0.5, 0.3, 0.25, 0.12]
+	var swell_base := 2.0
+	var swell_depth := 0.4
+	match biome:
+		"desert":
+			freqs = [41.2, 61.7, 82.4, 110.0]
+			swell_base = 1.0
+			swell_depth = 0.3
+		"monastery":
+			freqs = [65.4, 98.0, 130.8, 196.0]
+			swell_base = 1.5
+			swell_depth = 0.5
 	for v in freqs.size():
 		var k := int(round(freqs[v] * duration))
 		var f := k / duration
-		var swell_k := int(round(2.0 * duration)) + v
+		var swell_k := int(round(swell_base * duration)) + v
 		var swell_f := swell_k / duration
 		for i in n:
 			var t := float(i) / SR
-			var swell := 0.6 + 0.4 * sin(TAU * swell_f * t + v * 1.7)
+			var swell := (1.0 - swell_depth) + swell_depth * sin(TAU * swell_f * t + v * 1.7)
 			out[i] += sin(TAU * f * t) * amps[v] * swell
 	return _normalize(out, 0.65)
 
@@ -233,6 +286,34 @@ static func _bell(duration := 5.0) -> PackedFloat32Array:
 	return _normalize(out, 0.7)
 
 
+## Same fundamental pitch as _bell() but with faster-decaying partials, a
+## lower overall amplitude, and a subtle high-frequency rolloff -- simulates
+## a bell heard from farther away without the artificial speedup of pitch-
+## shifting a near sample.
+static func _bell_far(duration := 5.0) -> PackedFloat32Array:
+	var n := int(SR * duration)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var f0 := 392.0
+	# Higher partials decay faster than in _bell() (distant air/wall
+	# absorption eats highs first) and carry less relative amplitude.
+	var partials := [[1.0, 1.0, 2.0], [2.76, 0.32, 3.6], [5.4, 0.1, 5.5], [8.9, 0.03, 7.5]]
+	var lp := 0.0
+	for p in partials:
+		var ratio: float = p[0]
+		var amp: float = p[1]
+		var decay: float = p[2]
+		for i in n:
+			var t := float(i) / SR
+			out[i] += sin(TAU * f0 * ratio * t) * amp * exp(-decay * t)
+	# Gentle low-pass to soften the high-frequency rolloff further, then
+	# quiet the whole thing down relative to the near bell.
+	for i in n:
+		lp = lerpf(lp, out[i], 0.35)
+		out[i] = lp
+	return _normalize(out, 0.42)
+
+
 static func _rumble(duration: float) -> PackedFloat32Array:
 	var n := int(SR * duration)
 	var out := PackedFloat32Array()
@@ -287,3 +368,57 @@ static func _footstep() -> PackedFloat32Array:
 		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.25)
 		out[i] = (lp * 0.8 + sin(TAU * 70.0 * t) * 0.4) * exp(-35.0 * t)
 	return _normalize(out, 0.55)
+
+
+## Stone-surface footstep: sharper, higher transient with more resonance
+## (a short ringing tone layered over the impact) than the default dirt step.
+static func _footstep_stone() -> PackedFloat32Array:
+	var n := int(SR * 0.22)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := _rng(78)
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / SR
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.4)
+		var transient := lp * 0.9 * exp(-60.0 * t)
+		var ring := (sin(TAU * 1450.0 * t) * 0.25 + sin(TAU * 2100.0 * t) * 0.12) * exp(-14.0 * t)
+		out[i] = transient + ring
+	return _normalize(out, 0.6)
+
+
+## Wood-surface footstep: hollower, lower-pitched with a short decay, like a
+## hollow plank thump rather than dirt's soft broadband thud.
+static func _footstep_wood() -> PackedFloat32Array:
+	var n := int(SR * 0.16)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := _rng(79)
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / SR
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.18)
+		var body := sin(TAU * 110.0 * t) * 0.55 * exp(-30.0 * t)
+		out[i] = (lp * 0.35 + body) * exp(-24.0 * t)
+	return _normalize(out, 0.55)
+
+
+## Tire screech: a noisy, warbling high-frequency squeal for a hard swerve.
+static func _screech() -> PackedFloat32Array:
+	var dur := 1.1
+	var n := int(SR * dur)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := _rng(51)
+	var lp := 0.0
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / SR
+		var freq := 1350.0 + 500.0 * sin(t * 13.0) + 120.0 * sin(t * 41.0)
+		ph += freq / SR
+		var tone := sin(TAU * ph)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.55)
+		var env := clampf(1.0 - t / dur, 0.0, 1.0)
+		env *= clampf(t / 0.03, 0.0, 1.0)
+		out[i] = (tone * 0.55 + lp * 0.45) * env
+	return _normalize(out, 0.7)

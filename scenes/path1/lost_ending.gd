@@ -65,6 +65,11 @@ func _run() -> void:
 	await get_tree().create_timer(1.6).timeout
 	await SceneRouter.fade_in_async(2.0)
 
+	# Carry the covenant's grey, slowed-down shock into the opening beat, then
+	# let color and normal time return as the red montage begins.
+	await get_tree().create_timer(1.4).timeout
+	ScreenEffects.release_covenant_freeze(2.5)
+
 	var beats := [
 		["You bowed. The gold closed its covenant around your arm.", 3.8],
 		["The mark looked like a six-pointed star — familiar at first glance, wrong when you stared.", 4.6],
@@ -92,8 +97,14 @@ func _run() -> void:
 	if not is_inside_tree():
 		return
 
+	Subtitles.show_line("And yet the door you bowed at was never the only door. Even from here, you could fall again — and rise again.", 5.4)
+	await get_tree().create_timer(6.0).timeout
+	if not is_inside_tree():
+		return
+
 	Subtitles.hide_line()
 	await SceneRouter.fade_out_async(2.0)
+	ScreenEffects.reset()
 	SaveSystem.delete_save()
 	GameState.current_chapter = "boot"
 	SceneRouter.goto_scene("res://scenes/boot/boot.tscn")

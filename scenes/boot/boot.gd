@@ -1,6 +1,9 @@
 extends Control
 ## Main menu. Title, New Journey, Continue (when a save exists), Settings,
-## and Quit — over a quiet wind ambience with the occasional far bell.
+## Credits, Content Notes, and Quit — over a quiet wind ambience with the
+## occasional far bell.
+
+const LABEL_WIDTH := 180.0
 
 var _continue_btn: Button
 var _settings_panel: PanelContainer
@@ -8,12 +11,27 @@ var _settings_panel: PanelContainer
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	AudioManager.set_volume("Master", GameState.settings["volume_master"])
-	AudioManager.set_volume("Music", GameState.settings["volume_music"])
-	AudioManager.set_volume("SFX", GameState.settings["volume_sfx"])
+	ScreenEffects.reset()
+	_apply_all_settings()
 	AudioManager.play_music("wind", -16.0)
 	_bell_timer()
 	_build_ui()
+
+
+## Applies every persisted setting to the running engine: audio buses,
+## fullscreen, graphics quality, color mode, subtitle look, and any rebound
+## keys. Called on boot and again after loading a save, so a saved preference
+## always takes effect immediately.
+func _apply_all_settings() -> void:
+	AudioManager.set_volume("Master", GameState.settings["volume_master"])
+	AudioManager.set_volume("Music", GameState.settings["volume_music"])
+	AudioManager.set_volume("SFX", GameState.settings["volume_sfx"])
+	Graphics.apply(GameState.settings.get("graphics_quality", "high"))
+	ScreenEffects.set_color_mode(GameState.settings.get("color_mode", "off"))
+	Subtitles.apply_settings()
+	GameState.reapply_input_map()
+	var win := get_window()
+	win.mode = Window.MODE_FULLSCREEN if GameState.settings["fullscreen"] else Window.MODE_WINDOWED
 
 
 func _bell_timer() -> void:
@@ -82,32 +100,52 @@ func _build_ui() -> void:
 		_continue_btn.tooltip_text = "No saved journey yet."
 	vbox.add_child(_continue_btn)
 	vbox.add_child(_menu_button("Settings", _toggle_settings))
+	vbox.add_child(_menu_button("Credits", _on_credits))
+	vbox.add_child(_menu_button("Content Notes", _on_content_notes))
 	vbox.add_child(_menu_button("Quit", func() -> void: get_tree().quit()))
 
 	_settings_panel = PanelContainer.new()
 	var sbox := VBoxContainer.new()
 	sbox.add_theme_constant_override("separation", 4)
 	_settings_panel.add_child(sbox)
-	sbox.add_child(_slider_row("Master Volume", GameState.settings["volume_master"],
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("Master Volume", GameState.settings["volume_master"],
 			func(v: float) -> void:
 				GameState.settings["volume_master"] = v
-				AudioManager.set_volume("Master", v)))
-	sbox.add_child(_slider_row("Music Volume", GameState.settings["volume_music"],
+				AudioManager.set_volume("Master", v), 0.0, 1.0, 0.05, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("Music Volume", GameState.settings["volume_music"],
 			func(v: float) -> void:
 				GameState.settings["volume_music"] = v
-				AudioManager.set_volume("Music", v)))
-	sbox.add_child(_slider_row("SFX Volume", GameState.settings["volume_sfx"],
+				AudioManager.set_volume("Music", v), 0.0, 1.0, 0.05, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("SFX Volume", GameState.settings["volume_sfx"],
 			func(v: float) -> void:
 				GameState.settings["volume_sfx"] = v
-				AudioManager.set_volume("SFX", v)))
-	sbox.add_child(_slider_row("Mouse Sensitivity", GameState.settings["mouse_sensitivity"],
-			func(v: float) -> void: GameState.settings["mouse_sensitivity"] = v))
-	var fs_btn := Button.new()
-	fs_btn.text = "Toggle Fullscreen"
-	fs_btn.pressed.connect(func() -> void:
+				AudioManager.set_volume("SFX", v), 0.0, 1.0, 0.05, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("Mouse Sensitivity", GameState.settings["mouse_sensitivity"],
+			func(v: float) -> void: GameState.settings["mouse_sensitivity"] = v, 0.0, 1.0, 0.05, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_button("Toggle Fullscreen", func() -> void:
 		var win := get_window()
-		win.mode = Window.MODE_WINDOWED if win.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN)
-	sbox.add_child(fs_btn)
+		var now_fullscreen := win.mode != Window.MODE_FULLSCREEN
+		win.mode = Window.MODE_FULLSCREEN if now_fullscreen else Window.MODE_WINDOWED
+		GameState.settings["fullscreen"] = now_fullscreen))
+	sbox.add_child(SettingsPanelBuilder.make_graphics_quality_row(LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_color_mode_row(LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("Field of View", GameState.settings.get("fov", 78.0),
+			_on_fov_changed, 65.0, 100.0, 1.0, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("Subtitle Size", GameState.settings.get("subtitle_size", 1.0),
+			func(v: float) -> void:
+				GameState.settings["subtitle_size"] = v
+				Subtitles.apply_settings(), 0.75, 1.6, 0.05, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("Subtitle Background", GameState.settings.get("subtitle_bg_opacity", 0.0),
+			func(v: float) -> void:
+				GameState.settings["subtitle_bg_opacity"] = v
+				Subtitles.apply_settings(), 0.0, 1.0, 0.05, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_toggle_row("Reduce Motion/Flash", GameState.settings.get("reduce_motion", false),
+			func(v: bool) -> void: GameState.settings["reduce_motion"] = v, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_slider_row("QTE Time Multiplier", GameState.settings.get("qte_time_multiplier", 1.0),
+			func(v: float) -> void: GameState.settings["qte_time_multiplier"] = v, 1.0, 2.5, 0.1, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_toggle_row("QTE Assist (Any Key)", GameState.settings.get("qte_assist_mode", false),
+			func(v: bool) -> void: GameState.settings["qte_assist_mode"] = v, LABEL_WIDTH))
+	sbox.add_child(SettingsPanelBuilder.make_rebind_section(LABEL_WIDTH))
 	_settings_panel.visible = false
 	vbox.add_child(_settings_panel)
 
@@ -139,22 +177,31 @@ func _menu_button(text: String, action: Callable) -> Button:
 	return b
 
 
-func _slider_row(label_text: String, initial: float, on_change: Callable) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	var lbl := Label.new()
-	lbl.text = label_text
-	lbl.custom_minimum_size = Vector2(180, 0)
-	lbl.add_theme_font_size_override("font_size", 15)
-	row.add_child(lbl)
-	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 1.0
-	slider.step = 0.05
-	slider.value = initial
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.value_changed.connect(on_change)
-	row.add_child(slider)
-	return row
+## Applies a new FOV live to whichever player instance currently exists, if
+## any (there usually isn't one from the main menu, but this keeps the same
+## slider callback shape usable from the pause menu's identical row).
+func _on_fov_changed(v: float) -> void:
+	GameState.settings["fov"] = v
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null:
+		player.set_fov(v)
+
+
+func _on_credits() -> void:
+	SceneRouter.goto_scene("res://scenes/credits/credits.tscn")
+
+
+## Reopens the content-warning text as a plain read-only dialog. Does not
+## touch "seen_content_warning" — this is just for re-reading it, not gating.
+func _on_content_notes() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "Content Notes"
+	dialog.dialog_text = ContentWarning.WARNING_TEXT
+	dialog.ok_button_text = "Close"
+	add_child(dialog)
+	dialog.popup_centered(Vector2(560, 380))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
 
 
 func _on_new_journey() -> void:
@@ -166,6 +213,7 @@ func _on_new_journey() -> void:
 
 func _on_continue() -> void:
 	if SaveSystem.apply_to_game_state():
+		_apply_all_settings()
 		AudioManager.play_sfx("bell", -12.0)
 		SceneRouter.goto_scene(GameState.CHAPTERS[GameState.current_chapter])
 	else:

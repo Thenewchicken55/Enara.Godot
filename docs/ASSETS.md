@@ -37,11 +37,12 @@ makes the narrative playable before an art team exists.
   footsteps by surface, rope creak, crowd murmur, hospital ambience.
 - Original music: distorted metal for the drive; restrained drones for the
   forest; Byzantine-inspired chant for the monastery (record respectfully).
-- **Church hymn**: drop `church_hymn.ogg` (preferred) or `church_hymn.wav` into
-  `assets/audio/`. Path 1 automatically loads it as the player approaches the
-  church and fades it louder with distance. If absent, the procedural chant
-  fallback plays instead. The hymn stops immediately when the church doors
-  open.
+- **Any sound, drop-in**: `AudioManager` checks
+  `assets/audio/<name>.{ogg,mp3,wav}` for every sound it plays (`wind`,
+  `drone`, `chant`, `church_hymn`, `bell`, `crash`, `rumble`, `whip`, `creak`,
+  `footstep`, `heartbeat`, `metal`) and uses it automatically in place of the
+  procedural fallback — no code changes needed. Music/ambience tracks loop
+  automatically; one-shot SFX do not.
 - Bell recordings with several pitches and distant/near variants.
 - Orthodox church interior ambience, door, telephone receiver, and room tone.
 - Voice actors for Baal, the Light, the Old Man, Woman, king, townsfolk, and
@@ -70,3 +71,31 @@ assets or unlicensed recordings.
   leave headroom for dialogue.
 - Models: glTF/GLB; apply transforms before import; keep collision meshes
   separate and named `UCX_<mesh>` when appropriate.
+
+## Drop-in texture convention
+
+`ProcMat` checks `assets/textures/<name>.{png,jpg,jpeg,webp}` for a tiling
+surface texture before falling back to a flat procedural color, applied
+triplanar so any mesh (including the giant ground slab) tiles cleanly with no
+UV setup required. Recognized names:
+
+- `grass` — forest ground floor (blended with the procedural terrain noise)
+- `dirt` / `dirt_path` — worn trail surface
+- `bark` — tree trunks
+- `foliage` — tree canopy / bushes
+- `stone`, `dark_stone` — church, monastery, cairns, idol base
+- `snow`, `asphalt`, `wood` — as named
+
+All must be CC0 or public domain (or licensed for this project) — record the
+source, author, and license below before committing the file.
+
+## Drop-in model convention
+
+`ForestBuilder.tree()`, `.rock()`, and `.bush()` each check a small pool of
+real `.glb` models in `assets/models/` (`tree_pine_a/b.glb`,
+`tree_broadleaf_a/b.glb`, `rock_a/b.glb`, `bush_a/b.glb`) before falling back
+to their primitive-geometry version. A found model is recolored with this
+project's own materials (discarding the source asset's own colors) and
+auto-scaled from its bounding box — see `assets/models/SOURCES.md` for the
+current set (Kenney's CC0 "Nature Kit") and exactly how the recoloring
+works. Missing a file breaks nothing; that call just uses primitives again.

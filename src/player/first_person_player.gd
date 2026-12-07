@@ -44,7 +44,7 @@ func _ready() -> void:
 
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 1.62, 0)
-	camera.fov = 78.0
+	camera.fov = GameState.settings.get("fov", 78.0)
 	camera.current = true
 	add_child(camera)
 
@@ -75,6 +75,13 @@ func capture_mouse() -> void:
 
 func set_limp(amount: float) -> void:
 	limp_amount = clampf(amount, 0.0, 1.0)
+
+
+## Applies a field-of-view in degrees live to this player's camera. Called by
+## the settings panels' FOV slider against whichever player instance is
+## currently in the "player" group.
+func set_fov(degrees: float) -> void:
+	camera.fov = clampf(degrees, 65.0, 100.0)
 
 
 ## Forces the view pitch (cutscene framing); mouse look is ignored while frozen.
@@ -157,8 +164,11 @@ func _update_camera(delta: float) -> void:
 	var shake_vec := Vector3.ZERO
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 1.7)
-		shake_vec = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.06 * _shake
-		roll += randf_range(-1, 1) * 0.04 * _shake
+		# "reduce_motion" tones the shake down rather than removing it, so a
+		# stumble or shock still reads as physical feedback.
+		var shake_scale := 0.35 if GameState.settings.get("reduce_motion", false) else 1.0
+		shake_vec = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.06 * _shake * shake_scale
+		roll += randf_range(-1, 1) * 0.04 * _shake * shake_scale
 
 	camera.position = Vector3(0, 1.62, 0) + Vector3(sway_x, bob_y, 0) + cam_pos_offset + shake_vec
 	camera.rotation.z = roll

@@ -6,6 +6,7 @@ extends Node
 ## (e.g. opening a chapter already in darkness).
 
 var cutscene_mode := false
+var time_scale_locked := false
 
 var _fade_rect: ColorRect
 
@@ -23,15 +24,25 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if time_scale_locked:
+		return
 	var want := 4.0 if (cutscene_mode and Input.is_action_pressed("skip_cutscene")) else 1.0
 	if Engine.time_scale != want:
 		Engine.time_scale = want
 
 
 ## Fades to black, changes scene, then fades back in.
+##
+## If the scene change fails (bad/missing path), the player would otherwise
+## be stranded on a black screen with no feedback; this logs the error and
+## fades back in on the current (previous) scene instead.
 func goto_scene(path: String, fade_out_time := 1.0, fade_in_time := 1.0) -> void:
 	await fade_out_async(fade_out_time)
-	get_tree().change_scene_to_file(path)
+	var err := get_tree().change_scene_to_file(path)
+	if err != OK:
+		push_error("SceneRouter: change_scene_to_file(%s) failed with error %d." % [path, err])
+		await fade_in_async(fade_in_time)
+		return
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await fade_in_async(fade_in_time)

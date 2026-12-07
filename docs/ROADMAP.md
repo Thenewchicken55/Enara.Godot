@@ -2,7 +2,7 @@
 
 ## Done (this build)
 
-- [x] Godot 4 project scaffold: autoloads, input map, Forward+ renderer
+- [x] Godot 4 project scaffold: autoloads, input map, Compatibility renderer
 - [x] First-person controller with injury limp, footsteps, stumble, glide
 - [x] Procedural audio engine (wind, chant, metal riff, bell, heartbeat, …)
 - [x] Dialogue system with typewriter text + branching choices
@@ -14,7 +14,9 @@
 - [x] The Fork — three-path choice with lanterns and signs
 - [x] Path 1: bell-guided church approach · Baal statue with tracking head ·
       questions / head shake / prayer / leave / explicit worship covenant ·
-      arm sigil · consequence montage ending
+      arm sigil · consequence montage ending · non-covenant route also meets
+      an old-man temptation walk (world darkens, Woman of Light rescue) and a
+      noose/attic nightmare vision between the idol and the church
 - [x] Path 2: Babel town (beggar, thief) · helical tower ascent · multilingual
       king · punishment babble · glide descent
 - [x] Path 3: chant-guided approach · empty church · Icon of Christ (mosaic

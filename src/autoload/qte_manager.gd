@@ -80,16 +80,20 @@ func _build_ui() -> void:
 
 ## Runs one quick-time event and returns whether it was hit in time.
 ## `any_key` prompts accept any key press (the "sometimes any key" beat).
+## Two accessibility settings apply on top of the caller's request:
+## `qte_time_multiplier` scales `time_limit`, and `qte_assist_mode`, when on,
+## forces `any_key` behavior regardless of what the caller asked for.
 func run_qte(time_limit := 1.6, any_key := false) -> bool:
 	if _active:
 		return false
 	_active = true
 	_result = false
-	_time_limit = time_limit
-	_any_key = any_key
+	var multiplier: float = GameState.settings.get("qte_time_multiplier", 1.0)
+	_time_limit = time_limit * multiplier
+	_any_key = any_key or bool(GameState.settings.get("qte_assist_mode", false))
 	_target_key = KEY_POOL.pick_random()
-	_hint_label.text = "Whisper the prayer" if not any_key else "Whisper the prayer"
-	_key_label.text = "ANY KEY" if any_key else OS.get_keycode_string(_target_key)
+	_hint_label.text = "Whisper the prayer"
+	_key_label.text = "ANY KEY" if _any_key else OS.get_keycode_string(_target_key)
 	_bar.max_value = 1.0
 	_bar.value = 1.0
 	_root.modulate.a = 0.0

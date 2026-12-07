@@ -1,5 +1,10 @@
 ; Engine configuration file.
-; Enara — a journey of falling and returning.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -7,7 +12,8 @@ config_version=5
 
 config/name="Enara"
 config/description="A first-person narrative game about falling and getting back up on the journey to God."
-run/main_scene="res://scenes/boot/boot.tscn"
+run/main_scene="res://scenes/content_warning/content_warning.tscn"
+config/features=PackedStringArray("4.7")
 config/icon="res://icon.svg"
 
 [audio]
@@ -18,8 +24,10 @@ buses/default_bus_layout=""
 
 GameState="*res://src/autoload/game_state.gd"
 SaveSystem="*res://src/autoload/save_system.gd"
+Graphics="*res://src/autoload/graphics_settings.gd"
 AudioManager="*res://src/autoload/audio_manager.gd"
 SceneRouter="*res://src/autoload/scene_router.gd"
+ScreenEffects="*res://src/autoload/screen_effects.gd"
 Subtitles="*res://src/autoload/subtitles.gd"
 DialogueSystem="*res://src/autoload/dialogue_system.gd"
 QTEManager="*res://src/autoload/qte_manager.gd"
@@ -30,10 +38,11 @@ PauseMenu="*res://src/autoload/pause_menu.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 
-[input]
-
 [rendering]
 
-environment/defaults/default_clear_color=Color(0.02, 0.02, 0.035, 1)
-anti_aliasing/quality/msaa_3d=2
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0.02, 0.02, 0.035, 1)

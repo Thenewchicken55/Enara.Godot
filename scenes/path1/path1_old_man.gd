@@ -36,11 +36,16 @@ func _build_world() -> void:
 	_world_root = Node3D.new()
 	add_child(_world_root)
 
-	env = ForestBuilder.night_environment(_world_root, 0.05, 0.14)
+	env = ForestBuilder.night_environment(_world_root, 0.05, 0.14, "path1")
 	moon = ForestBuilder.moonlight(_world_root, 0.16)
 	ForestBuilder.ground(_world_root)
 	ForestBuilder.trail(_world_root, 380.0)
-	ForestBuilder.scatter_trees(_world_root, 400.0, 5.5, 2.2, 133)
+	ForestBuilder.trail_curbs(_world_root, 380.0)
+	ForestBuilder.trail_markers(_world_root, 380.0, 2.6, 20.0, 505)
+	ForestBuilder.scatter_trees(_world_root, 400.0, 3.4, 2.2, 133)
+	# Fireflies drifting through the woodland corridor — a small, motivated
+	# touch of ambient life against the near-black tree line.
+	ForestBuilder.particles(_world_root, Vector3(0, 1.3, -180), Vector3(26, 3, 320), Color(0.75, 0.95, 0.4, 0.55), 55, 0.04, 0.12)
 	# The church is the visible destination: bells guide the player through fog.
 	church = Node3D.new()
 	_world_root.add_child(church)
@@ -68,7 +73,7 @@ func _process(delta: float) -> void:
 	if _bell_elapsed > 18.0 and is_instance_valid(player) and player.global_position.z > -292.0:
 		_bell_elapsed = 0.0
 		AudioManager.play_sfx("bell", -16.0, randf_range(0.52, 0.68))
-	if church != null and is_instance_valid(player):
+	if is_instance_valid(church) and is_instance_valid(player):
 		var church_distance := maxf(0.0, player.global_position.distance_to(church.global_position) - 8.0)
 		if church_distance < 100.0 and not _church_hymn_started:
 			_church_hymn_started = true
@@ -88,8 +93,10 @@ func _run() -> void:
 	await _angel_encounter()
 	await _devil_encounter()
 	await _idol_encounter()
-	# The surviving route continues toward the bell-lit church. The older
-	# Old-Man/noose sequence remains available for a later chapter expansion.
+	# The Baal-covenant route already redirects to its own scene above; only
+	# the surviving route meets the old man's temptation and noose vision.
+	if not GameState.get_flag("baal_covenant"):
+		await _old_man_temptation()
 	await _church_arrival()
 
 
@@ -104,6 +111,7 @@ func _angel_encounter() -> void:
 
 	player.frozen = true
 	AudioManager.play_sfx("bell", -8.0)
+	ScreenEffects.divine_flash(0.9, 2.2)
 	await wait(0.8)
 	await DialogueSystem.start([
 		{"speaker": "The Light", "text": "Keep walking, traveler. The way is longer than the dark."},
@@ -431,6 +439,8 @@ func _dim_idol(idol_node: Node3D) -> void:
 
 func _bow_down(idol_node: Node3D) -> void:
 	Subtitles.hide_line()
+	# The moment the covenant closes, the world drains to grey and slows down.
+	ScreenEffects.begin_covenant_freeze(1.6, 0.35)
 	await SceneRouter.fade_out_async(1.4)
 	get_tree().change_scene_to_file(GameState.CHAPTERS["lost"])
 
@@ -520,14 +530,14 @@ func _build_empty_orthodox_church() -> void:
 
 func _pray_before_icon() -> void:
 	player.frozen = true
-	var prayers := [
+	var prayers: Array[String] = [
 		"Lord Jesus Christ, Son of God, have mercy on me, a sinner.",
 		"Most holy Theotokos, save us.",
 		"O God, cleanse me, a sinner, and have mercy upon me.",
 		"Into Thy hands, O Lord, I commend my spirit.",
 		"Glory to Thee, our God; glory to Thee.",
 	]
-	var prayer := prayers.pick_random()
+	var prayer: String = prayers.pick_random()
 	GameState.set_flag("prayed_before_icon")
 	await DialogueSystem.start([
 		{"speaker": "", "text": "You kneel before the Icon. The church remains empty, but you are not alone."},
@@ -596,7 +606,9 @@ func _telephone_cutscene() -> void:
 
 # ---------------------------------------------------------- stage three -----
 
-func _old_man_sequence() -> String:
+## The old man's temptation walk: he begs company, the forest darkens as you
+## go with him, and the Woman of Light banishes him before the noose vision.
+func _old_man_temptation() -> void:
 	var meet_zone := make_trigger(Vector3(10, 4, 4), Vector3(0, 1, -200))
 	await meet_zone.triggered
 
@@ -610,9 +622,15 @@ func _old_man_sequence() -> String:
 		{"speaker": "", "text": "He stands in the middle of the trail like he grew there. Frost on his beard. No breath-fog."},
 		{"speaker": "Old Man", "text": "Please... please, just a moment of your time."},
 		{"speaker": "Old Man", "text": "I cannot walk this road alone anymore. You are going my way — walk with me. That is all I ask."},
+		{"speaker": "Old Man", "text": "Just until it gets light. I am so tired of hearing only my own footsteps."},
 	])
 	player.frozen = false
 	old_man.follow(player, 2.0)
+
+	# Capture the forest's ambience so it can be restored once the vision ends.
+	var restore_fog := env.environment.fog_density
+	var restore_ambient := env.environment.ambient_light_energy
+	var restore_moon := moon.light_energy
 
 	# The world darkens as they walk.
 	var tw := create_tween()
@@ -639,23 +657,33 @@ func _old_man_sequence() -> String:
 	old_man.walk_to(old_man.global_position + Vector3(-20, 0, 30), 9.0)
 	await wait(1.2)
 	old_man.visible = false
+	if is_instance_valid(old_man):
+		old_man.queue_free()
 
 	await DialogueSystem.start([
 		{"speaker": "The Woman", "text": "Do you know where you are?"},
 		{"speaker": "The Woman", "text": "Look around you. Wake up."},
 		{"speaker": "The Woman", "text": "Lord have mercy — WAKE UP!"},
 	])
+	if is_instance_valid(woman):
+		woman.queue_free()
 
 	Subtitles.hide_line()
-	await SceneRouter.fade_out_async(0.15)
-	return "wake_up"
+	await SceneRouter.fade_out_async(0.6)
+	await _noose_vision()
+	# Restore the forest's ambience back to what it was before the darkening.
+	var restore_tw := create_tween()
+	restore_tw.tween_property(env.environment, "fog_density", restore_fog, 3.0).set_trans(Tween.TRANS_SINE)
+	restore_tw.parallel().tween_property(env.environment, "ambient_light_energy", restore_ambient, 3.0)
+	restore_tw.parallel().tween_property(moon, "light_energy", restore_moon, 3.0)
+	await wait(3.2)
 
 
 func _dark_walk_chatter() -> void:
 	var lines := [
 		"Cold, isn't it?",
-		"When I was young, these woods sang at night.",
-		"Are you tired? You look tired.",
+		"When I was young, these woods sang at night. I had someone to listen with.",
+		"Are you tired? You look tired. Rest is easier when someone else keeps watch.",
 		"Just a little farther now. Together, yes?",
 	]
 	var z_steps := [40.0, 90.0, 140.0, 190.0]
@@ -665,19 +693,26 @@ func _dark_walk_chatter() -> void:
 			await get_tree().process_frame
 		if not is_inside_tree():
 			return
-		if old_man != null and old_man.visible:
+		if is_instance_valid(old_man) and old_man.visible:
 			Subtitles.show_line("[Old Man]  " + lines[i], 3.6)
 			AudioManager.play_sfx("creak", -26.0, 1.2)
 
 
 # ----------------------------------------------------------- wake-up scene --
 
-func _wake_up_scene() -> void:
-	# Tear down the forest; build the attic.
-	_world_root.queue_free()
+## A noose/attic nightmare vision, entered mid-walk and left the same way:
+## the forest is never torn down, only set aside far below the vision room,
+## and the player returns to exactly where and how they left it.
+func _noose_vision() -> void:
+	var restore_pos := player.global_position
+	var restore_yaw := player.rotation.y
 
 	var room := Node3D.new()
 	add_child(room)
+	# Offset far from the forest so nothing here visually or physically
+	# overlaps it; the room's own child geometry below keeps its original
+	# local coordinates and rides along with this offset.
+	room.position = Vector3(0, 500, 0)
 	var wall_mat := ProcMat.flat(Color(0.09, 0.07, 0.055))
 	ForestBuilder.solid_box(room, Vector3(0, -0.15, 0), Vector3(6.5, 0.3, 6.5), ProcMat.flat(Color(0.13, 0.1, 0.07)))
 	ForestBuilder.solid_box(room, Vector3(0, 1.5, -3.2), Vector3(6.5, 3.0, 0.2), wall_mat)
@@ -710,8 +745,9 @@ func _wake_up_scene() -> void:
 	ForestBuilder.particles(room, Vector3(0, 1.8, 0), Vector3(2.5, 1.4, 2.5),
 			Color(0.7, 0.7, 0.8, 0.25), 40, 0.03, 0.08)
 
-	# Player hanging: feet off the floor, swaying.
-	player.global_position = Vector3(0, 0.12, 0)
+	# Player hanging: feet off the floor, swaying. (Room floor sits at world
+	# y=500 per room.position above; this is that floor's local-height analog.)
+	player.global_position = Vector3(0, 500.12, 0)
 	player.frozen = true
 	player.set_pitch(-38.0)
 	var sway := create_tween().set_loops()
@@ -728,20 +764,40 @@ func _wake_up_scene() -> void:
 	await say_wait("But you were walking. You were JUST walking.", 3.6)
 	await say_wait("(Press E to pull yourself free)", 3.4)
 
-	var free_zone := make_interactable("Pull yourself free", Vector3(0, 1.4, 0.2), Vector3(1.2, 1.6, 1.2),
+	# NOTE: these two interactables are added via make_interactable(), which
+	# parents them to this chapter node (not to `room`) and positions them in
+	# world space — so unlike the room's own child geometry above, their
+	# positions must add the room's Vector3(0, 500, 0) offset explicitly to
+	# line up with where the geometry actually sits.
+	var free_zone := make_interactable("Pull yourself free", Vector3(0, 501.4, 0.2), Vector3(1.2, 1.6, 1.2),
 			func(_p: Node) -> void: _break_free(sway))
 	await free_zone.interacted
 	free_zone.queue_free()
 
-	player.global_position.y = 0.05
+	# _break_free() has just kicked off a brief gliding fall -- the same skill
+	# the player learned escaping the tower in Path 2, paying off again here as
+	# the disorientation of the vision. Wait one frame first so the
+	# interactable's action (queued after the `interacted` signal above) has
+	# actually run and set player.gliding before we check it.
+	await get_tree().process_frame
+	while is_instance_valid(player) and player.gliding:
+		await get_tree().process_frame
+	if is_instance_valid(player):
+		player.gliding = false
+
+	player.global_position.y = 500.05
 	await SceneRouter.fade_in_async(0.8)
 	await say_wait("Air. Sweet, stupid air.", 3.2)
 	await say_wait("The light is gone. You are alone in an empty room that smells of dust and rope.", 4.4)
 
-	make_interactable("Leave the attic", Vector3(0, 1.2, -2.9), Vector3(2, 2.4, 0.8),
+	make_interactable("Leave the attic", Vector3(0, 501.2, -2.9), Vector3(2, 2.4, 0.8),
 			func(_p: Node) -> void:
-				checkpoint("ending")
-				GameState.go_to_chapter("ending"))
+				GameState.set_flag("survived_noose_vision")
+				room.queue_free()
+				player.global_position = restore_pos
+				player.rotation.y = restore_yaw
+				player.set_pitch(0.0)
+				SceneRouter.fade_in_async(0.8))
 
 
 func _break_free(sway: Tween) -> void:
@@ -750,5 +806,9 @@ func _break_free(sway: Tween) -> void:
 	AudioManager.play_sfx("crash", -14.0, 1.6)
 	player.cam_roll_offset = 0.0
 	player.set_pitch(0.0)
-	player.velocity = Vector3.ZERO
+	# The rope gives way and the floor drops out from under the vision: a
+	# short, disorienting glide instead of an instant stop, reusing the same
+	# gliding fall the player learned escaping the tower in Path 2.
+	player.gliding = true
+	player.velocity = Vector3(0, 2.6, 1.0)
 	player.frozen = false

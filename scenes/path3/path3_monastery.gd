@@ -20,15 +20,19 @@ func _ready() -> void:
 
 
 func _build_world() -> void:
-	env = ForestBuilder.night_environment(self, 0.045, 0.15)
+	env = ForestBuilder.night_environment(self, 0.045, 0.15, "path3")
 	ForestBuilder.moonlight(self, 0.2)
-	ForestBuilder.ground(self)
+	ForestBuilder.ground(self, Vector2(700, 700), Color(0.045, 0.055, 0.04), "flagstone")
 	ForestBuilder.trail(self, 200.0)
-	ForestBuilder.scatter_trees(self, 220.0, 5.5, 2.2, 31)
+	ForestBuilder.trail_curbs(self, 200.0)
+	ForestBuilder.trail_markers(self, 200.0, 2.6, 20.0, 503)
+	ForestBuilder.scatter_trees(self, 220.0, 3.4, 2.2, 31)
 
 	_church_root = Node3D.new()
 	add_child(_church_root)
 	_build_monastery()
+	# A gentle incense-smoke drift through the courtyard and nave.
+	ForestBuilder.particles(self, Vector3(0, 2.0, -184), Vector3(6, 2.5, 10), Color(0.82, 0.8, 0.76, 0.1), 20, 0.028, 0.06)
 
 	player = spawn_player(Vector3(0, 0.15, 4), 0.0, 0.0)
 
@@ -184,8 +188,92 @@ func _run() -> void:
 	AudioManager.play_sfx("bell", -10.0)
 	await say_wait("The gate stands open. The courtyard is empty.", 3.6)
 
+	await _watchman_encounter()
+	await _pilgrim_encounter()
+
 	make_interactable("Enter the church", Vector3(0, 1.4, -180.8), Vector3(3, 3, 1.6),
 			func(_p: Node) -> void: _enter_church())
+
+
+func _watchman_encounter() -> void:
+	var watchman := NPC.new(1.7, Color(0.28, 0.24, 0.2))
+	add_child(watchman)
+	watchman.position = Vector3(-2.4, 0.1, -170.0)
+	watchman.rotation.y = deg_to_rad(150)
+
+	player.frozen = true
+	await DialogueSystem.start([
+		{"speaker": "", "text": "An old monk sits by the gate, hands folded, as if he has been waiting for exactly you."},
+		{"speaker": "Watchman", "text": "Peace, traveler. Few find this gate who are not already looking for it."},
+	])
+	var choice: int = await DialogueSystem.ask("The monk waits, unhurried.", [
+		"Ask: Is anyone else here?",
+		"Ask: What is beyond that door?",
+		"Ask for a blessing before you enter.",
+		"Say nothing. Walk toward the church.",
+	])
+	match choice:
+		0:
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "Is anyone else here?"},
+				{"speaker": "Watchman", "text": "No one you can count. And yet the candles are always lit before I arrive."},
+			])
+		1:
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "What is beyond that door?"},
+				{"speaker": "Watchman", "text": "An Icon that has been waiting longer than this monastery has stood. Go in when your knees are ready, not before."},
+			])
+		2:
+			GameState.set_flag("blessed_at_gate")
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "Will you bless me before I go in?"},
+				{"speaker": "Watchman", "text": "In the name of the Father, and of the Son, and of the Holy Spirit. Go — and go steady."},
+			])
+		_:
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You say nothing. The monk nods anyway, as though you had."},
+			])
+	watchman.walk_to(watchman.global_position + Vector3(3.0, 0, -1.0), 1.0)
+	player.frozen = false
+
+
+## A grieving pilgrim kneeling off the main path — even the pious get
+## tribulations, and even a monastery courtyard has room for one more.
+func _pilgrim_encounter() -> void:
+	var pilgrim := NPC.new(1.55, Color(0.22, 0.2, 0.24))
+	add_child(pilgrim)
+	pilgrim.position = Vector3(2.8, 0.1, -174.0)
+	pilgrim.rotation.y = deg_to_rad(-40)
+
+	player.frozen = true
+	await DialogueSystem.start([
+		{"speaker": "", "text": "A pilgrim kneels apart from the path, shoulders bent, forehead near the frozen ground."},
+		{"speaker": "Pilgrim", "text": "I walked three winters to reach this gate. I am not sure, now, what I meant to ask for."},
+	])
+	var choice: int = await DialogueSystem.ask("The pilgrim does not look up.", [
+		"Sit with them and offer comfort.",
+		"Pray over them.",
+		"Walk past. This grief is not yours to carry.",
+	])
+	match choice:
+		0:
+			GameState.set_flag("comforted_pilgrim_monastery")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You kneel beside them and say nothing at all — only stay."},
+				{"speaker": "Pilgrim", "text": "...Thank you. I had forgotten what a shoulder felt like."},
+			])
+		1:
+			GameState.set_flag("prayed_over_pilgrim_monastery")
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "Lord, have mercy on your servant, and carry what they cannot."},
+				{"speaker": "Pilgrim", "text": "(A breath, held too long, finally let go.) Amen. Amen."},
+			])
+		_:
+			GameState.set_flag("ignored_pilgrim_monastery")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You walk past. The kneeling shape grows smaller behind you, and does not move."},
+			])
+	player.frozen = false
 
 
 func _enter_church() -> void:
@@ -200,6 +288,20 @@ func _enter_church() -> void:
 
 	make_interactable("Behold the Icon", Vector3(ICON_POS.x, 1.6, ICON_POS.z + 1.2), Vector3(2.2, 2.6, 1.4),
 			func(_p: Node) -> void: _pray_psalm())
+
+
+## Call-and-response: after the Icon speaks a verse, the player must whisper
+## it back in time. Failure does not block the psalm — only a beat of doubt.
+func _whisper_verse_back() -> void:
+	var success: bool = await QTEManager.run_qte(1.9, false)
+	if success:
+		await DialogueSystem.start([
+			{"speaker": "", "text": "You whisper it back, word for word. The light holds steady."},
+		])
+	else:
+		await DialogueSystem.start([
+			{"speaker": "", "text": "The words catch in your throat. A beat of doubt — then you find them again."},
+		])
 
 
 ## Psalm 50 (KJV). Each verse raises the light; tribulation strikes mid-psalm.
@@ -220,6 +322,7 @@ func _pray_psalm() -> void:
 		AudioManager.set_music_volume(-2.0)
 		icon_light.light_energy = energies[i]
 		await DialogueSystem.start([{"speaker": "Psalm 50", "text": verses[i]}])
+		await _whisper_verse_back()
 
 	# Tribulation even here.
 	_tribulation_done = true

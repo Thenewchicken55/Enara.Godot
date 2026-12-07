@@ -112,8 +112,27 @@ func ask(text: String, options: Array) -> int:
 		btn.text = "%d.  %s" % [i + 1, str(options[i])]
 		var idx := i
 		btn.pressed.connect(func() -> void: _choose(idx))
+		# The default focus ring reads poorly against this panel's dark
+		# background; give it an explicit high-contrast border in the same
+		# gold accent used elsewhere in the UI.
+		var focus_sb := StyleBoxFlat.new()
+		focus_sb.bg_color = Color(0.08, 0.08, 0.1, 0.95)
+		focus_sb.border_color = Color(0.9, 0.74, 0.36)
+		focus_sb.set_border_width_all(2)
+		focus_sb.set_corner_radius_all(6)
+		btn.add_theme_stylebox_override("focus", focus_sb)
 		_choices_box.add_child(btn)
 		buttons.append(btn)
+	# VBoxContainer's automatic focus-neighbor resolution is geometry-based
+	# and already keeps Up/Down/Tab sane top-to-bottom here, but the order is
+	# wired explicitly too so it stays correct regardless of layout changes.
+	for i in buttons.size():
+		if i > 0:
+			buttons[i].focus_neighbor_top = buttons[i].get_path_to(buttons[i - 1])
+			buttons[i].focus_previous = buttons[i].get_path_to(buttons[i - 1])
+		if i < buttons.size() - 1:
+			buttons[i].focus_neighbor_bottom = buttons[i].get_path_to(buttons[i + 1])
+			buttons[i].focus_next = buttons[i].get_path_to(buttons[i + 1])
 	buttons[0].grab_focus()
 
 	while _chosen < 0:
@@ -137,7 +156,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _choice_count == 0:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		var num := event.keycode - KEY_1
+		var num: int = (event as InputEventKey).keycode - KEY_1
 		if num >= 0 and num < _choice_count:
 			_choose(num)
 

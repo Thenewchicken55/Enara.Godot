@@ -16,12 +16,15 @@ func _ready() -> void:
 
 
 func _build_world() -> void:
-	env = ForestBuilder.night_environment(self, 0.03, 0.2)
+	env = ForestBuilder.night_environment(self, 0.03, 0.2, "path2")
 	ForestBuilder.moonlight(self, 0.3)
-	ForestBuilder.ground(self, Vector2(700, 700), Color(0.05, 0.055, 0.045))
+	ForestBuilder.ground(self, Vector2(700, 700), Color(0.05, 0.055, 0.045), "hardpan")
 
 	_build_town()
 	_build_tower()
+	# Ember/dust drift hanging over the tower and town — the valley's haze
+	# made visible.
+	ForestBuilder.particles(self, TOWER_POS + Vector3(0, 50, 0), Vector3(30, 55, 30), Color(0.82, 0.58, 0.28, 0.3), 60, 0.045, 0.35)
 
 	player = spawn_player(Vector3(0, 0.15, 8), 0.0, 0.0)
 
@@ -124,6 +127,30 @@ func _run() -> void:
 	beggar.rotation.y = deg_to_rad(160)
 	await DialogueSystem.start([
 		{"speaker": "Beggar", "text": "Alms? Bread? Anything... God stopped looking at this valley years ago."},
+	])
+	var choice: int = await DialogueSystem.ask("The beggar's hand stays open.", [
+		"Give him what little you have.",
+		"Ask why the tower matters so much.",
+		"Say nothing and walk on.",
+	])
+	match choice:
+		0:
+			GameState.set_flag("gave_alms_babel")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You empty your pockets into his hand — not much, but everything."},
+				{"speaker": "Beggar", "text": "...Thank you. You're the first face that's looked at mine all season."},
+			])
+		1:
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "Why does everyone care so much about that tower?"},
+				{"speaker": "Beggar", "text": "The king promised it would reach past the sky. Reach God, or replace Him — nobody's sure which anymore. Nobody down here got asked."},
+			])
+		_:
+			GameState.set_flag("ignored_beggar_babel")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You walk past. His hand stays raised a moment longer than it should."},
+			])
+	await DialogueSystem.start([
 		{"speaker": "", "text": "Nobody looks up here. Nobody looks at each other. Every eye is on the mountain."},
 	])
 	player.frozen = false
@@ -143,6 +170,10 @@ func _run() -> void:
 	AudioManager.play_sfx("rumble", -20.0)
 	say("The tower eats the sky.", 3.4)
 	await say_wait("And still they haul stones up its spine, hour after hour.", 4.0)
+
+	var ramp_base_zone := make_trigger(Vector3(10, 4, 4), Vector3(0, 1, -72))
+	await ramp_base_zone.triggered
+	await _thief_return()
 
 	# Altitude beats during the climb.
 	_climb_watchers()
@@ -169,6 +200,43 @@ func _climb_watchers() -> void:
 		say(lines[i], 4.2)
 
 
+func _thief_return() -> void:
+	player.frozen = true
+	var thief := NPC.new(1.65, Color(0.12, 0.1, 0.12))
+	add_child(thief)
+	thief.position = Vector3(-3.5, 0.1, -74)
+	thief.rotation.y = deg_to_rad(150)
+	await DialogueSystem.start([
+		{"speaker": "", "text": "A familiar shape, pressed against the stone, cornered by the ramp's edge."},
+		{"speaker": "Thief", "text": "...You. I still have it. I was going to sell it, but— nobody's buying anything anymore."},
+	])
+	var thief_choice: int = await DialogueSystem.ask("He holds your flint out, half-offering, half-flinching.", [
+		"Demand your flint back.",
+		"Forgive him. Let him keep it.",
+		"Ignore him and walk past.",
+	])
+	match thief_choice:
+		0:
+			GameState.set_flag("demanded_flint_babel")
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "Give it back. It's mine."},
+				{"speaker": "", "text": "He drops it into your hand without meeting your eyes."},
+			])
+		1:
+			GameState.set_flag("forgave_thief_babel")
+			await DialogueSystem.start([
+				{"speaker": "You", "text": "Keep it. You need the light more than I do."},
+				{"speaker": "Thief", "text": "...Why?"},
+				{"speaker": "", "text": "You don't have an answer. You walk on anyway."},
+			])
+		_:
+			GameState.set_flag("ignored_thief_babel")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You walk past without a word. He watches you go, still holding it out."},
+			])
+	player.frozen = false
+
+
 func _summit_scene() -> void:
 	player.frozen = true
 	var king := NPC.new(1.8, Color(0.55, 0.42, 0.12))
@@ -187,6 +255,28 @@ func _summit_scene() -> void:
 		{"speaker": "", "text": "Every language you have ever heard. One sentence underneath them all: we do not need Him."},
 	])
 
+	var king_choice: int = await DialogueSystem.ask("The crowd below roars. What do you do?", [
+		"Raise your voice and cheer with them.",
+		"Stay silent and watch.",
+		"Bow your head and pray.",
+	])
+	match king_choice:
+		0:
+			GameState.set_flag("cheered_babel_king")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You add your voice to the roar. For a moment it feels like belonging."},
+			])
+		1:
+			GameState.set_flag("silent_at_babel_king")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You say nothing. The silence feels like the only honest thing left in you."},
+			])
+		_:
+			GameState.set_flag("prayed_at_babel_king")
+			await DialogueSystem.start([
+				{"speaker": "", "text": "You bow your head, and pray for whoever survives what comes next."},
+			])
+
 	# Punishment.
 	_babbling = true
 	_babble_loop()
@@ -195,7 +285,7 @@ func _summit_scene() -> void:
 	player.shake(2.0)
 	env.environment.background_color = Color(0.35, 0.35, 0.45)
 	var tw := create_tween()
-	tw.tween_property(env.environment.background_color, Color(0.012, 0.015, 0.03), 2.5)
+	tw.tween_property(env.environment, "background_color", Color(0.012, 0.015, 0.03), 2.5)
 	var fall := create_tween()
 	fall.tween_property(king, "rotation:z", deg_to_rad(88.0), 1.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	for slave in _slaves:

@@ -8,7 +8,8 @@ You return, and feel a little better — then forsake Him, and fall again.
 The whole game is that rhythm, played out over one night in a forest that
 does not want to let you through.
 
-Built with **Godot 4** (Forward+). Every asset you see and hear is generated
+Built with **Godot 4** (Compatibility renderer, for broad low-end/older GPU
+support). Every asset you see and hear is generated
 procedurally at runtime — geometry, materials, even the music — so the repo is
 fully playable out of the box with zero downloads.
 
@@ -55,7 +56,8 @@ fully playable out of the box with zero downloads.
 ## Getting started
 
 1. Install **Godot 4.x** from [godotengine.org](https://godotengine.org/download)
-   (standard build; Forward+ needs Vulkan).
+   (standard build; the project ships on the Compatibility renderer, so no
+   Vulkan GPU is required).
 2. Open Godot → **Import** → select this folder's `project.godot`.
 3. Press **F5** (Run Project).
 

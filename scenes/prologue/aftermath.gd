@@ -17,7 +17,7 @@ func _build_world() -> void:
 	ForestBuilder.moonlight(self, 0.22)
 	ForestBuilder.ground(self)
 	ForestBuilder.road(self, 340.0, 7.0)
-	ForestBuilder.scatter_trees(self, 360.0, 7.5, 2.6, 888)
+	ForestBuilder.scatter_trees(self, 360.0, 4.2, 2.6, 888)
 	ForestBuilder.wrecked_car(self, Vector3(1.4, 0.05, -2.0), 24.0)
 
 	player = spawn_player(Vector3(0.9, 0.35, -0.4), 8.0, 1.0)

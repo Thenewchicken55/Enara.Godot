@@ -71,6 +71,46 @@ func _ready() -> void:
 		light.omni_range = 12.0
 		light.position.y = _height * 0.8
 		pivot.add_child(light)
+		_halo_light = light
+		_build_sun_halo(pivot, _height)
+
+
+## A radiant halo sprite plus a pulsing rim light — sells "glowing like the sun".
+var _halo_light: OmniLight3D
+var _halo_sprite: MeshInstance3D
+var _halo_t := 0.0
+
+func _build_sun_halo(host: Node3D, npc_height: float) -> void:
+	var halo := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(npc_height * 2.6, npc_height * 2.6)
+	halo.mesh = quad
+	halo.position.y = npc_height * 0.78
+
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+
+void fragment() {
+	vec2 c = UV - vec2(0.5);
+	float r = length(c) * 2.0;
+	float core = smoothstep(0.34, 0.0, r);
+	float corona = pow(clamp(1.0 - r, 0.0, 1.0), 3.0);
+	float rays = 0.0;
+	float ang = atan(c.y, c.x);
+	rays = pow(abs(sin(ang * 10.0 + TIME * 0.6)), 6.0) * smoothstep(1.0, 0.15, r);
+	vec3 col = vec3(1.0, 0.96, 0.82) * (core * 1.6 + corona * 0.7 + rays * 0.5);
+	ALBEDO = col;
+	EMISSION = col * 3.0;
+	ALPHA = clamp(core + corona * 0.8 + rays * 0.6, 0.0, 1.0);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	halo.material_override = mat
+	host.add_child(halo)
+	_halo_sprite = halo
 
 
 func _physics_process(delta: float) -> void:
@@ -93,6 +133,20 @@ func _physics_process(delta: float) -> void:
 	velocity = vel
 	move_and_slide()
 	_animate(delta, vel.length() > 0.15)
+	if _glow:
+		_animate_sun_halo(delta)
+
+
+func _animate_sun_halo(delta: float) -> void:
+	if _halo_sprite == null or not is_instance_valid(_halo_sprite):
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		_halo_sprite.global_transform = _halo_sprite.global_transform.looking_at(
+				_halo_sprite.global_position + (_halo_sprite.global_position - cam.global_position), Vector3.UP)
+	_halo_t += delta
+	if _halo_light != null and is_instance_valid(_halo_light):
+		_halo_light.light_energy = 4.0 + sin(_halo_t * 1.6) * 0.7
 
 
 func _face(dir: Vector3, delta: float) -> void:

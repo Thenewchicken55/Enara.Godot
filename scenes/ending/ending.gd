@@ -20,7 +20,9 @@ func _build_world() -> void:
 	ForestBuilder.moonlight(_outdoor_root, 0.28)
 	ForestBuilder.ground(_outdoor_root)
 	ForestBuilder.trail(_outdoor_root, 120.0)
-	ForestBuilder.scatter_trees(_outdoor_root, 140.0, 7.0, 2.6, 2024)
+	ForestBuilder.trail_curbs(_outdoor_root, 120.0)
+	ForestBuilder.trail_markers(_outdoor_root, 120.0, 2.6, 18.0, 504)
+	ForestBuilder.scatter_trees(_outdoor_root, 140.0, 3.6, 2.6, 2024)
 
 	player = spawn_player(Vector3(0, 0.15, 4), 0.0, 0.25)
 
@@ -106,12 +108,15 @@ func _hospital_scene() -> void:
 		{"speaker": "Doctor", "text": "A trucker found you on the shoulder, almost a mile from your car. Hypothermia, a sprained ankle. Lucky, honestly."},
 	])
 	await DialogueSystem.start([
-		{"speaker": "Doctor", "text": "There's no town out there, you know. No tower, no monastery. We drove the ridge road twice — nothing but trees for forty miles."},
+		{"speaker": "Doctor", "text": _path_specific_denial()},
 	])
+
+	await _path_specific_reflection()
 
 	var choice: int = await DialogueSystem.ask("...", [
 		"It was real. All of it.",
 		"Then I must have dreamed it.",
+		"I don't know what it was.",
 	])
 
 	if choice == 0:
@@ -120,14 +125,80 @@ func _hospital_scene() -> void:
 			{"speaker": "Doctor", "text": "If you say so."},
 			{"speaker": "Doctor", "text": "Whatever walked you out of those woods... it did a thorough job. Rest now."},
 		])
-	else:
+	elif choice == 1:
 		GameState.set_flag("called_it_dream")
 		await DialogueSystem.start([
 			{"speaker": "Doctor", "text": "Dreams like that leave marks. Yours is written all over your vitals."},
 			{"speaker": "Doctor", "text": "Rest now. Whatever it was — you came back from it walking straighter."},
 		])
+	else:
+		GameState.set_flag("uncertain_ending")
+		await DialogueSystem.start([
+			{"speaker": "Doctor", "text": "That's alright. You don't have to file it yet."},
+			{"speaker": "Doctor", "text": "Some things only make sense years later, if ever. Rest now. The not-knowing can wait."},
+		])
 
 	await _resolution()
+
+
+## Picks a denial line specific to whichever path the player actually walked,
+## inferred from which path-only flags got set along the way.
+func _path_specific_denial() -> String:
+	var path3_flags := ["psalm_sung", "blessed_at_gate", "comforted_pilgrim_monastery",
+			"prayed_over_pilgrim_monastery", "ignored_pilgrim_monastery"]
+	var path2_flags := ["gave_alms_babel", "ignored_beggar_babel", "demanded_flint_babel",
+			"forgave_thief_babel", "ignored_thief_babel", "cheered_babel_king",
+			"silent_at_babel_king", "prayed_at_babel_king"]
+	for flag in path3_flags:
+		if GameState.get_flag(flag):
+			return "There's no monastery out there, you know. No gate, no bell tower. We drove the ridge road twice — nothing but trees for forty miles."
+	for flag in path2_flags:
+		if GameState.get_flag(flag):
+			return "There's no tower out there, you know. No plain, no king. We drove the ridge road twice — nothing but trees for forty miles."
+	return "There's no church out there, you know. No statue, no icon. We drove the ridge road twice — nothing but trees for forty miles."
+
+
+## A short, silent beat that recalls a choice from earlier in the run — the
+## same doctor scene, but not quite the same for every player.
+func _path_specific_reflection() -> void:
+	if GameState.get_flag("psalm_sung"):
+		await say_wait("You remember the candles going out, and relighting themselves. You don't mention it.", 4.4)
+	elif GameState.get_flag("blessed_at_gate"):
+		await say_wait("You remember a monk's hand over your head, and a peace that didn't belong to the forest.", 4.4)
+	if GameState.get_flag("gave_alms_babel"):
+		await say_wait("You think of the beggar's hand closing around what little you had. It felt like the only honest exchange in that whole valley.", 4.6)
+	elif GameState.get_flag("ignored_beggar_babel"):
+		await say_wait("You think of the beggar's hand, still raised, and wish you'd stopped.", 4.0)
+	if GameState.get_flag("demanded_flint_babel"):
+		await say_wait("You think of the thief's wrists, and the flint you demanded. You still don't know if it was justice.", 4.4)
+	elif GameState.get_flag("forgave_thief_babel"):
+		await say_wait("You think of the thief's face when you let him go. It was the lightest your chest felt all night.", 4.4)
+	elif GameState.get_flag("ignored_thief_babel"):
+		await say_wait("You think of the thief, and how you just kept walking. You still don't know why.", 4.0)
+	if GameState.get_flag("cheered_babel_king"):
+		await say_wait("You remember your own voice joining the crowd for the king. You're still deciding what that cost you.", 4.4)
+	elif GameState.get_flag("silent_at_babel_king"):
+		await say_wait("You remember standing silent while the crowd roared for the king. Nobody noticed. You did.", 4.2)
+	elif GameState.get_flag("prayed_at_babel_king"):
+		await say_wait("You remember praying instead of cheering, right there in the crowd. It felt like the only solid ground in the valley.", 4.6)
+	if GameState.get_flag("comforted_pilgrim_monastery"):
+		await say_wait("You remember the pilgrim's shoulders easing under your hand. Small thing. It didn't feel small.", 4.4)
+	elif GameState.get_flag("prayed_over_pilgrim_monastery"):
+		await say_wait("You remember praying over the pilgrim instead of speaking. The words felt like enough.", 4.2)
+	elif GameState.get_flag("ignored_pilgrim_monastery"):
+		await say_wait("You remember the pilgrim, and how you left them there. You still think about that.", 4.0)
+	if GameState.get_flag("prayed_before_idol"):
+		await say_wait("You remember the prayer that made the gold face flinch. You said it again, quietly, in the ambulance.", 4.4)
+	if GameState.get_flag("shook_head_at_baal"):
+		await say_wait("You remember just shaking your head at the statue. It felt small at the time. It wasn't.", 4.0)
+	if GameState.get_flag("abbot_helped"):
+		await say_wait("You remember bread, bandages, a narrow bed under a painted icon. Someone was there before anyone else could be.", 4.6)
+	if GameState.get_flag("survived_noose_vision"):
+		await say_wait("Some nights you still feel the rope. You don't explain it to anyone. You don't have to.", 4.2)
+	if GameState.get_flag("prayed_again"):
+		await say_wait("You remember picking the words back up after you'd dropped them. Nobody saw. You did.", 4.4)
+	if GameState.get_flag("forsaken"):
+		await say_wait("Somewhere back in the trees, you stopped whispering the words that healed you. You are only now noticing you never started again.", 4.8)
 
 
 func _resolution() -> void:
@@ -136,6 +207,8 @@ func _resolution() -> void:
 	await say_wait("The falling was never the ending.", 4.0)
 	await say_wait("Every tribulation was a hand under your arm, lifting.", 4.0)
 	await say_wait("You fell. You rose. You will fall again — and rise again.", 4.2)
+	if GameState.get_flag("forsaken"):
+		await say_wait("Even the words you set down can be picked back up.", 4.0)
 	await say_wait("Enara. Light. It was never far away. Only forgotten.", 4.4)
 	SceneRouter.set_fade_color(Color.BLACK)
 

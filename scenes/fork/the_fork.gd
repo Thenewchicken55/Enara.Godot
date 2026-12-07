@@ -8,22 +8,36 @@ const PATHS := [
 		"sign": "A LIGHT IN THE TREES",
 		"angle_deg": -42.0,
 		"light_color": Color(1.0, 0.95, 0.8),
+		"hint_sfx": "creak",
+		"hint_line": "Something creaks, off among the trees.",
 	},
 	{
 		"id": "path3",
 		"sign": "BELLS BEYOND THE RIDGE",
 		"angle_deg": 0.0,
 		"light_color": Color(1.0, 0.75, 0.4),
+		"hint_sfx": "bell",
+		"hint_line": "A bell, faint, carried on the wind.",
 	},
 	{
 		"id": "path2",
 		"sign": "SMOKE OVER THE VALLEY",
 		"angle_deg": 42.0,
 		"light_color": Color(0.6, 0.75, 1.0),
+		"hint_sfx": "rumble",
+		"hint_line": "A low rumble rolls up from the valley.",
 	},
 ]
 
 var env: WorldEnvironment
+
+## Lantern-mouth world position per path id, used by _process to detect the
+## player approaching a path before they commit to it.
+var _mouths: Dictionary = {}
+## Path ids that have already played their preview hint this visit.
+var _hinted: Dictionary = {}
+
+const PREVIEW_RADIUS := 5.0
 
 
 func _ready() -> void:
@@ -37,6 +51,8 @@ func _build_world() -> void:
 	ForestBuilder.moonlight(self, 0.35)
 	ForestBuilder.ground(self)
 	ForestBuilder.trail(self, 60.0)
+	ForestBuilder.trail_curbs(self, 60.0)
+	ForestBuilder.trail_markers(self, 60.0, 2.6, 16.0, 502)
 	ForestBuilder.scatter_trees(self, 80.0, 9.0, 2.4, 4242)
 
 	player = spawn_player(Vector3(0, 0.15, 6), 0.0, 0.0)
@@ -67,6 +83,31 @@ func _build_world() -> void:
 				func(_p: Node) -> void: _choose_path(p))
 		it.set_meta("path_id", p["id"])
 
+		_mouths[p["id"]] = mouth
+
+
+## Plays a one-shot audio/subtitle hint the first time the player wanders
+## near a path's mouth, ahead of actually committing via the interactable.
+## Deliberately subtle — a preview, not an explanation of what lies ahead.
+func _process(_delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	for path_id in _mouths.keys():
+		if _hinted.has(path_id):
+			continue
+		var mouth: Vector3 = _mouths[path_id]
+		if player.global_position.distance_to(mouth) <= PREVIEW_RADIUS:
+			_hinted[path_id] = true
+			_preview_path(path_id)
+
+
+func _preview_path(path_id: String) -> void:
+	for p in PATHS:
+		if p["id"] == path_id:
+			AudioManager.play_sfx(p["hint_sfx"], -14.0, 1.0)
+			say(p["hint_line"], 3.0)
+			return
+
 
 func _run() -> void:
 	await SceneRouter.fade_in_async(2.0)
@@ -77,7 +118,6 @@ func _run() -> void:
 func _choose_path(p: Dictionary) -> void:
 	if player != null:
 		player.frozen = true
-	var label: String = str(p["sign"]).capitalize()
 	var choice: int = await DialogueSystem.ask(
 			"The %s.\n\nTake this path?" % str(p["sign"]).to_lower().replace("_", " "),
 			["Yes — walk on.", "Not yet."])
